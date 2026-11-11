@@ -27,6 +27,9 @@ func Redact(value string) string {
 func NormalizeAsset(kind, value string) (string, error) {
 	value = strings.TrimSpace(value)
 	invalid := errors.New("Aset tidak valid untuk jenis yang dipilih")
+	if len(value) > 2000 {
+		return "", invalid
+	}
 	switch kind {
 	case "ip":
 		ip := net.ParseIP(value)

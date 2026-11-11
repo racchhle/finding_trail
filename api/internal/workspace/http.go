@@ -25,8 +25,9 @@ func pentester(c *gin.Context) bool {
 	}
 	return true
 }
-func bind(c *gin.Context, dst any) bool {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 3<<20)
+func bind(c *gin.Context, dst any) bool { return bindLimit(c, dst, 3<<20) }
+func bindLimit(c *gin.Context, dst any, maxBytes int64) bool {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 	decoder := json.NewDecoder(c.Request.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(dst); err != nil {
@@ -111,6 +112,8 @@ func (s *Server) Register(g *gin.RouterGroup) {
 	p.POST("/members", s.saveMember)
 	p.GET("/assets", s.assets)
 	p.POST("/assets", s.createAsset)
+	p.POST("/imports/preview", s.previewNuclei)
+	p.POST("/imports", s.importNuclei)
 	p.GET("/findings", s.findings)
 	p.POST("/findings", s.createFinding)
 	f := p.Group("/findings/:findingID", s.findingAccess)

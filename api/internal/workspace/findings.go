@@ -37,7 +37,7 @@ type findingInput struct {
 	RatingReason   string `json:"ratingReason"`
 }
 
-const findingJSON = `jsonb_build_object('id',f.id,'assetId',f.asset_id,'title',f.title,'endpoint',f.endpoint,'description',f.description,'impact',f.impact,'recommendation',f.recommendation,'assignedTo',coalesce(f.assigned_to,''),'catalogId',f.catalog_id,'catalogSeverity',f.catalog_severity,'catalogVersion',f.catalog_version,'severity',f.severity,'ratingReason',f.rating_reason,'status',f.status,'source',f.source,'sourceSeverity',f.source_severity,'createdAt',f.created_at,'updatedAt',f.updated_at)`
+const findingJSON = `jsonb_build_object('id',f.id,'assetId',f.asset_id,'title',f.title,'endpoint',f.endpoint,'description',f.description,'impact',f.impact,'recommendation',f.recommendation,'assignedTo',coalesce(f.assigned_to,''),'catalogId',f.catalog_id,'catalogSeverity',f.catalog_severity,'catalogVersion',f.catalog_version,'severity',f.severity,'ratingReason',f.rating_reason,'status',f.status,'source',f.source,'templateId',f.template_id,'sourceEndpoint',f.source_endpoint,'sourceSeverity',f.source_severity,'createdAt',f.created_at,'updatedAt',f.updated_at)`
 
 func (s *Server) findings(c *gin.Context) {
 	s.list(c, `SELECT `+findingJSON+` FROM findings f WHERE f.project_id=$1 AND ($2='pentester' OR (f.assigned_to=$3 AND f.status<>'draft')) ORDER BY f.created_at DESC,f.id`, c.Param("projectID"), c.GetString("role"), subject(c))

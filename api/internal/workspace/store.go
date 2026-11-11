@@ -12,6 +12,9 @@ import (
 //go:embed 001.sql
 var migration string
 
+//go:embed 002.sql
+var migration2 string
+
 type Server struct{ DB *pgxpool.Pool }
 
 func Open(ctx context.Context) (*Server, error) {
@@ -50,11 +53,12 @@ func Open(ctx context.Context) (*Server, error) {
 	if err = tx.QueryRow(ctx, "SELECT COALESCE(max(version),0) FROM schema_migrations").Scan(&version); err != nil {
 		return nil, err
 	}
-	if version > 1 {
+	migrations := []string{migration, migration2}
+	if version > len(migrations) {
 		return nil, errors.New("database schema newer than application")
 	}
-	if version == 0 {
-		if _, err = tx.Exec(ctx, migration); err != nil {
+	for index := version; index < len(migrations); index++ {
+		if _, err = tx.Exec(ctx, migrations[index]); err != nil {
 			return nil, err
 		}
 	}

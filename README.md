@@ -56,3 +56,14 @@ docker run --rm --network finding_trail_default --env-file .env --mount type=bin
 This check creates two synthetic temporary users, exercises real authorization code + PKCE, refresh and logout, verifies API identity and rejects disabled password grants, then deletes only its own temporary users. It does not replace browser UI verification. Local admin credentials are read from .env and never printed.
 
 Logout prevents refresh of the session. Existing stateless access tokens remain valid until expiry (five minutes by default); immediate token revocation is not implemented in this increment.
+## Navicat (PostgreSQL)
+
+Create a PostgreSQL connection named `FindingTrail Local`:
+
+- Host: `127.0.0.1`
+- Port: `5432`
+- Initial database: `keycloak`
+- User: `findingtrail`
+- Password: `POSTGRES_PASSWORD` from the local `.env` file
+
+Select Test Connection, then open `keycloak` > `public` > Tables. PostgreSQL is published only on localhost. This database currently contains Keycloak tables; FindingTrail project/finding tables are not implemented yet. Change account data through Keycloak, not by editing its tables directly.

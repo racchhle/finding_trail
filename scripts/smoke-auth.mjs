@@ -107,6 +107,13 @@ try {
   assert.equal(deniedImport.status,404,'import preview must not expose an inaccessible project')
   const anonymousImport = await fetch(inaccessibleImport,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'{}'})})
   assert.equal(anonymousImport.status,401,'import endpoint must require a real token')
+  const inaccessibleActivity = `${api}/api/projects/00000000-0000-4000-8000-000000000001/findings/00000000-0000-4000-8000-000000000002/activity`
+  const hiddenActivity = await fetch(inaccessibleActivity,{headers:{Authorization:`Bearer ${tokens.access_token}`}})
+  assert.equal(hiddenActivity.status,404,'workflow history must be project-scoped')
+  const anonymousActivity = await fetch(inaccessibleActivity)
+  assert.equal(anonymousActivity.status,401,'workflow history must require authentication')
+  const deniedRetest = await fetch(inaccessibleActivity.replace('/activity','/retests'),{method:'POST',headers:{Authorization:`Bearer ${tokens.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({expectedVersion:0})})
+  assert.equal(deniedRetest.status,404,'retest mutation must hide inaccessible findings')
   const projectResponse = await fetch(`${api}/api/projects`, {headers:{Authorization:`Bearer ${tokens.access_token}`}})
   assert.equal(projectResponse.status,200,'authenticated project route failed')
   assert(Array.isArray((await projectResponse.json()).items))
@@ -131,7 +138,7 @@ try {
   console.log(`PASS: ${label} authorization code + PKCE, API identity, refresh and logout`)
  }
  assert.equal(subjects.size, 2, 'test accounts must have distinct identities')
- console.log('PASS: mandatory PKCE, disabled password grant, unauthenticated API rejection, distinct users')
+ console.log('PASS: mandatory PKCE, disabled password grant, API/import/workflow access guards, distinct users')
 } finally {
  for (const path of created) {
   const result = await request(path, {method:'DELETE', headers:adminHeaders()})

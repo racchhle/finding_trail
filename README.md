@@ -2,7 +2,7 @@
 
 Workspace pentest web & API. Repository name: `finding_trail`.
 
-Implemented: M1 project/membership/scope foundation, M2 manual findings/reviewed evidence/validation, and M3 Nuclei JSONL import with scope preview and duplicate protection. Stack: Vue 3 + TypeScript, Go + Gin, PostgreSQL and Keycloak.
+Implemented: M1 project/membership/scope, M2 manual findings/reviewed evidence, M3 Nuclei import, and M4 developer remediation plus pentester retest with preserved history. Stack: Vue 3 + TypeScript, Go + Gin, PostgreSQL and Keycloak.
 
 ## Run locally
 
@@ -41,7 +41,7 @@ Admin credentials in .env are for the master realm's administration console. Cre
 6. Record a validation decision and observed impact. High/Critical require evidence and severity reason. A catalogue deviation or manual/context-specific rating requires a reason. False positive requires a note.
 7. The assigned developer can view validated findings and their reviewed evidence. Other project members do not automatically gain access to these findings. Drafts remain visible to pentesters only.
 
-M4 remediation/retest and M5 PDF reports remain upcoming. Validated records are read-only in M2; draft findings can be edited and evidence added. Project/member/asset deletion is not provided in this increment.
+M5 PDF reporting remains upcoming. Validated core fields and reviewed evidence remain read-only; M4 appends separate remediation/retest activity. Draft findings can be edited and evidence added. Project/member/asset deletion is not provided in this increment.
 
 ## Navicat
 
@@ -56,7 +56,7 @@ The existing `keycloak` database remains for Keycloak. Create a second PostgreSQ
 | User | findingtrail_app |
 | Password | FINDINGTRAIL_DB_PASSWORD from .env |
 
-Open `findingtrail > public > Tables`: projects, members, assets, findings, evidence, validations, nuclei_results, schema_migrations. Evidence screenshot bytes reside in the application database; download access is checked through the API. The application role is not a PostgreSQL superuser and does not own the Keycloak database.
+Open `findingtrail > public > Tables`: projects, members, assets, findings, evidence, validations, nuclei_results, finding_events, schema_migrations. Evidence screenshot bytes reside in the application database; download access is checked through the API. The application role is not a PostgreSQL superuser and does not own the Keycloak database.
 
 ## Nuclei JSONL import (M3)
 
@@ -73,6 +73,24 @@ The original file, request/response, extracted values and embedded templates are
 Try the synthetic [nuclei-demo.jsonl](examples/nuclei-demo.jsonl): first add an API asset `https://shop.example.test/api` with environment `staging` and blank additional ports/path. The sample includes a matched row, an out-of-scope row, an unknown severity and a duplicate. It contains fictional data and does not require running a scan.
 
 The new `nuclei_results` table records project-specific fingerprints, source file hashes/line numbers and imported finding IDs. Migration 002 adds source provenance fields without resetting existing data. See [M3 contract](docs/m3-nuclei-import.md) and [verification](docs/m3-verification.md).
+
+## Remediation and retest (M4)
+
+Use two application accounts with project-specific roles: **pentester** and the assigned **developer**. Keycloak master-realm admin credentials are not application roles.
+
+1. Complete the draft and validate it as **Terkonfirmasi**, with a developer assigned.
+2. As pentester, open the finding and set concrete **Kriteria retest**. Assignment can be changed while Terkonfirmasi/Dalam Perbaikan; earlier activity remains.
+3. As assigned developer, open the finding and save **Catat perbaikan**, optionally referencing a PR/commit/build. The first note starts **Dalam Perbaikan**.
+4. The developer reads the criteria, confirms agreement, and sends **Minta retest** with readiness notes. Status becomes **Siap Retest**; the request stores that criteria snapshot and its remediation reference.
+5. As pentester, record observed retest results. **Gagal** returns the finding to **Dalam Perbaikan**. **Lulus** closes it as **Ditutup** and records closure time.
+6. After failure or reassignment, the assigned developer must save a new remediation note before requesting retest again. A later pass does not overwrite earlier failures, requests, criteria or notes.
+
+Use **Riwayat perbaikan dan retest** to read the complete timeline; load older pages if needed. Pending retests and closed findings block conflicting changes. False positive remains a terminal validation decision, separate from closure after a passed retest. Reopening/cancelling a pending request is not included in this increment.
+
+Changes use the current finding version. If another person/tab changes it, the API rejects a stale mutation; select **Muat ulang detail** before continuing. Credentials in notes, criteria and plain-text references are redacted with existing rules; review personal data before saving. References are displayed as text, without fetching external URLs.
+
+Migration 003 preserves existing records and adds `finding_events` plus workflow fields. Activity is append-only through the application; retest results reference their original requests and only one result can exist per request. See [M4 contract](docs/m4-remediation-retest.md) and [verification](docs/m4-verification.md).
+
 ## Verification commands
 
 ```powershell

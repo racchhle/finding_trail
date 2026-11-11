@@ -18,7 +18,10 @@ var migration2 string
 //go:embed 003.sql
 var migration3 string
 
-type Server struct{ DB *pgxpool.Pool }
+type Server struct {
+	DB          *pgxpool.Pool
+	reportSlots chan struct{}
+}
 
 func Open(ctx context.Context) (*Server, error) {
 	cfg, err := pgxpool.ParseConfig("")
@@ -70,5 +73,5 @@ func Open(ctx context.Context) (*Server, error) {
 	}
 	ready = true
 	log.Print("FindingTrail application database ready")
-	return &Server{DB: pool}, nil
+	return &Server{DB: pool, reportSlots: make(chan struct{}, 2)}, nil
 }

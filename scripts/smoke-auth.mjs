@@ -114,6 +114,14 @@ try {
   assert.equal(anonymousActivity.status,401,'workflow history must require authentication')
   const deniedRetest = await fetch(inaccessibleActivity.replace('/activity','/retests'),{method:'POST',headers:{Authorization:`Bearer ${tokens.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({expectedVersion:0})})
   assert.equal(deniedRetest.status,404,'retest mutation must hide inaccessible findings')
+  const inaccessibleProject = `${api}/api/projects/00000000-0000-4000-8000-000000000001`
+  for (const [suffix,method] of [['/summary','GET'],['/reports/pdf','POST'],['/findings/00000000-0000-4000-8000-000000000002/report-evidence','GET']]) {
+   const options = {method,headers:{Authorization:`Bearer ${tokens.access_token}`,'Content-Type':'application/json'}}
+   if(method==='POST') options.body=JSON.stringify({findingIds:[],evidenceIds:[],reviewed:true})
+   assert.equal((await fetch(inaccessibleProject+suffix,options)).status,404,'report routes must hide inaccessible projects')
+   delete options.headers.Authorization
+   assert.equal((await fetch(inaccessibleProject+suffix,options)).status,401,'report routes must require authentication')
+  }
   const projectResponse = await fetch(`${api}/api/projects`, {headers:{Authorization:`Bearer ${tokens.access_token}`}})
   assert.equal(projectResponse.status,200,'authenticated project route failed')
   assert(Array.isArray((await projectResponse.json()).items))
@@ -138,7 +146,7 @@ try {
   console.log(`PASS: ${label} authorization code + PKCE, API identity, refresh and logout`)
  }
  assert.equal(subjects.size, 2, 'test accounts must have distinct identities')
- console.log('PASS: mandatory PKCE, disabled password grant, API/import/workflow access guards, distinct users')
+ console.log('PASS: mandatory PKCE, disabled password grant, API/import/workflow/report access guards, distinct users')
 } finally {
  for (const path of created) {
   const result = await request(path, {method:'DELETE', headers:adminHeaders()})

@@ -1,7 +1,7 @@
 import Keycloak from 'keycloak-js'
 import { onMounted, shallowRef } from 'vue'
 
-type Identity = { subject: string; issuer: string; username: string }
+import { type API, type Identity } from './api'
 
 export function useAuth() {
  const client = new Keycloak({
@@ -62,5 +62,23 @@ export function useAuth() {
   catch { message.value = 'Logout gagal. Coba kembali.'; busy.value = false }
  }
 
- return { identity, signedIn, busy, message, login, logout, verifyAPI }
+ async function authorized(path: string, options?: RequestInit) {
+  await client.updateToken(30)
+  if (!client.token) throw new Error('Sesi berakhir. Silakan masuk kembali.')
+  const headers = new Headers(options?.headers)
+  headers.set('Authorization', `Bearer ${client.token}`)
+  if (options?.body) headers.set('Content-Type', 'application/json')
+  const response = await fetch('/api' + path, { ...options, headers, cache: 'no-store', signal: AbortSignal.timeout(15000) })
+  if (!response.ok) {
+   if (response.status === 401) { identity.value = null; message.value = 'Sesi berakhir. Keluar lalu masuk kembali.' }
+   const payload = await response.json().catch(() => null) as { error?: unknown } | null
+   throw new Error(typeof payload?.error === 'string' ? payload.error : 'Layanan belum tersedia. Coba kembali.')
+  }
+  return response
+ }
+ const api: API = {
+  async json<T>(path: string, options?: RequestInit): Promise<T> { return (await authorized(path, options)).json() as Promise<T> },
+  async blob(path: string) { return (await authorized(path)).blob() },
+ }
+ return { identity, signedIn, busy, message, login, logout, verifyAPI, api }
 }

@@ -1,3 +1,5 @@
+Historical increment: project/membership/scope work described below has since been implemented; see m2-manual-findings.md and m2-verification.md for the current state.
+
 # M1, increment 1: Authentication
 
 Approved input: product-brief.md. Stack: Vue 3 + TypeScript, Go + Gin, PostgreSQL, Keycloak.

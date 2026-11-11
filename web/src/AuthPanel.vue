@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { useAuth } from './useAuth'
-const { identity, signedIn, busy, message, login, logout, verifyAPI } = useAuth()
+import { type Identity } from './api'
+defineProps<{identity: Identity | null; signedIn: boolean; busy: boolean; message: string}>()
+const emit = defineEmits<{login: []; logout: []; verify: []}>()
 </script>
 
 <template>
@@ -17,13 +18,13 @@ const { identity, signedIn, busy, message, login, logout, verifyAPI } = useAuth(
    <dl><dt>Identitas</dt><dd>{{ identity.subject }}</dd></dl>
   </div>
   <div class="actions">
-   <button v-if="!signedIn" class="button primary" :disabled="busy" @click="login">Masuk dengan Keycloak <span aria-hidden="true">↗</span></button>
+   <button v-if="!signedIn" class="button primary" :disabled="busy" @click="emit('login')">Masuk dengan Keycloak <span aria-hidden="true">↗</span></button>
    <template v-else>
-    <button class="button primary" :disabled="busy" @click="verifyAPI">Periksa koneksi API</button>
-    <button class="button secondary" :disabled="busy" @click="logout">Keluar</button>
+    <button class="button primary" :disabled="busy" @click="emit('verify')">Periksa koneksi API</button>
+    <button class="button secondary" :disabled="busy" @click="emit('logout')">Keluar</button>
    </template>
   </div>
-  <p class="footnote">Akses project akan mengikuti keanggotaan pada tahap berikutnya.</p>
+  <p class="footnote">Akses project mengikuti keanggotaan akunmu.</p>
  </section>
 </template>
 

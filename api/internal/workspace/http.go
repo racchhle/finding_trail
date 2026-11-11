@@ -124,6 +124,12 @@ func (s *Server) Register(g *gin.RouterGroup) {
 	f.GET("/evidence/:evidenceID/file", s.evidenceFile)
 	f.GET("/validations", s.validations)
 	f.POST("/validations", s.validateFinding)
+	f.GET("/activity", s.findingActivity)
+	f.PUT("/assignment", s.assignFinding)
+	f.PUT("/retest-criteria", s.setRetestCriteria)
+	f.POST("/remediations", s.addRemediation)
+	f.POST("/retest-requests", s.requestRetest)
+	f.POST("/retests", s.recordRetest)
 }
 func (s *Server) projectAccess(c *gin.Context) {
 	id := c.Param("projectID")

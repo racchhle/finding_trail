@@ -8,6 +8,9 @@ import (
 )
 
 type Finding struct {
+	WorkflowVersion int     `json:"workflowVersion"`
+	RetestCriteria  string  `json:"retestCriteria"`
+	ActiveRetestID  string  `json:"activeRetestId"`
 	ID              string  `json:"id"`
 	AssetID         string  `json:"assetId"`
 	Title           string  `json:"title"`
@@ -37,7 +40,7 @@ type findingInput struct {
 	RatingReason   string `json:"ratingReason"`
 }
 
-const findingJSON = `jsonb_build_object('id',f.id,'assetId',f.asset_id,'title',f.title,'endpoint',f.endpoint,'description',f.description,'impact',f.impact,'recommendation',f.recommendation,'assignedTo',coalesce(f.assigned_to,''),'catalogId',f.catalog_id,'catalogSeverity',f.catalog_severity,'catalogVersion',f.catalog_version,'severity',f.severity,'ratingReason',f.rating_reason,'status',f.status,'source',f.source,'templateId',f.template_id,'sourceEndpoint',f.source_endpoint,'sourceSeverity',f.source_severity,'createdAt',f.created_at,'updatedAt',f.updated_at)`
+const findingJSON = `jsonb_build_object('id',f.id,'assetId',f.asset_id,'title',f.title,'endpoint',f.endpoint,'description',f.description,'impact',f.impact,'recommendation',f.recommendation,'assignedTo',coalesce(f.assigned_to,''),'catalogId',f.catalog_id,'catalogSeverity',f.catalog_severity,'catalogVersion',f.catalog_version,'severity',f.severity,'ratingReason',f.rating_reason,'status',f.status,'workflowVersion',f.workflow_version,'retestCriteria',f.retest_criteria,'activeRetestId',coalesce(f.active_retest_id::text,''),'closedAt',f.closed_at,'source',f.source,'templateId',f.template_id,'sourceEndpoint',f.source_endpoint,'sourceSeverity',f.source_severity,'createdAt',f.created_at,'updatedAt',f.updated_at)`
 
 func (s *Server) findings(c *gin.Context) {
 	s.list(c, `SELECT `+findingJSON+` FROM findings f WHERE f.project_id=$1 AND ($2='pentester' OR (f.assigned_to=$3 AND f.status<>'draft')) ORDER BY f.created_at DESC,f.id`, c.Param("projectID"), c.GetString("role"), subject(c))
@@ -201,7 +204,7 @@ func (s *Server) validateFinding(c *gin.Context) {
 	}
 	_, err = tx.Exec(c.Request.Context(), "INSERT INTO validations(finding_id,decision,note,actor) VALUES($1,$2,$3,$4)", f.ID, input.Decision, Redact(input.Note), subject(c))
 	if err == nil {
-		_, err = tx.Exec(c.Request.Context(), "UPDATE findings SET status=$1,updated_at=now() WHERE id=$2", input.Decision, f.ID)
+		_, err = tx.Exec(c.Request.Context(), "UPDATE findings SET status=$1,workflow_version=workflow_version+1,updated_at=now() WHERE id=$2", input.Decision, f.ID)
 	}
 	if err == nil {
 		err = tx.Commit(c.Request.Context())

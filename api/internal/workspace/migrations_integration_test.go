@@ -36,11 +36,15 @@ func TestWorkspaceMigrationsFromEmptySchema(t *testing.T) {
 		t.Fatal("test did not use its isolated schema")
 	}
 	var version, columns int
-	if err = db.DB.QueryRow(context.Background(), "SELECT max(version) FROM schema_migrations").Scan(&version); err != nil || version != 2 {
-		t.Fatal("fresh schema did not reach version 2")
+	if err = db.DB.QueryRow(context.Background(), "SELECT max(version) FROM schema_migrations").Scan(&version); err != nil || version != 3 {
+		t.Fatal("fresh schema did not reach version 3")
 	}
 	if err = db.DB.QueryRow(context.Background(), "SELECT count(*) FROM information_schema.columns WHERE table_schema=$1 AND table_name='findings' AND column_name IN ('template_id','source_endpoint')", schema).Scan(&columns); err != nil || columns != 2 {
 		t.Fatal("source fields not migrated")
+	}
+	var workflowColumns int
+	if err = db.DB.QueryRow(context.Background(), "SELECT count(*) FROM information_schema.columns WHERE table_schema=$1 AND table_name='findings' AND column_name IN ('workflow_version','retest_criteria','active_retest_id','closed_at')", schema).Scan(&workflowColumns); err != nil || workflowColumns != 4 {
+		t.Fatal("workflow fields not migrated")
 	}
 	var id string
 	if err = db.DB.QueryRow(context.Background(), "INSERT INTO projects(name) VALUES('Synthetic migration record') RETURNING id::text").Scan(&id); err != nil {

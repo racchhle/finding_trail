@@ -1,0 +1,143 @@
+package workspace
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"strconv"
+
+	"finding_trail/api/internal/auth"
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+func fail(c *gin.Context, status int, message string) {
+	c.AbortWithStatusJSON(status, gin.H{"error": message})
+}
+func subject(c *gin.Context) string { return c.MustGet("user").(auth.User).Subject }
+func pentester(c *gin.Context) bool {
+	if c.GetString("role") != "pentester" {
+		fail(c, 403, "Tindakan ini memerlukan peran pentester")
+		return false
+	}
+	return true
+}
+func bind(c *gin.Context, dst any) bool {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 3<<20)
+	decoder := json.NewDecoder(c.Request.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		fail(c, 400, "Data tidak valid atau melebihi batas ukuran")
+		return false
+	}
+	if decoder.Decode(&struct{}{}) != io.EOF {
+		fail(c, 400, "Kirim satu objek JSON")
+		return false
+	}
+	return true
+}
+func dbFail(c *gin.Context, err error) {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "23505":
+			fail(c, 409, "Data yang sama sudah ada")
+			return
+		case "23503", "23514", "22P02":
+			fail(c, 400, "Referensi atau nilai data tidak valid")
+			return
+		}
+	}
+	log.Print("Workspace database operation failed")
+	fail(c, 500, "Operasi database gagal")
+}
+func (s *Server) list(c *gin.Context, query string, args ...any) {
+	limit := 50
+	offset := 0
+	if v := c.Query("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 100 {
+			fail(c, 400, "Limit harus 1 sampai 100")
+			return
+		}
+		limit = n
+	}
+	if v := c.Query("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 100000 {
+			fail(c, 400, "Offset tidak valid")
+			return
+		}
+		offset = n
+	}
+	query += fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	args = append(args, limit+1, offset)
+	rows, err := s.DB.Query(c.Request.Context(), query, args...)
+	if err != nil {
+		dbFail(c, err)
+		return
+	}
+	defer rows.Close()
+	items := []json.RawMessage{}
+	for rows.Next() {
+		var raw json.RawMessage
+		if err = rows.Scan(&raw); err != nil {
+			dbFail(c, err)
+			return
+		}
+		items = append(items, raw)
+	}
+	if err = rows.Err(); err != nil {
+		dbFail(c, err)
+		return
+	}
+	more := len(items) > limit
+	if more {
+		items = items[:limit]
+	}
+	c.JSON(200, gin.H{"items": items, "hasMore": more})
+}
+func (s *Server) Register(g *gin.RouterGroup) {
+	g.GET("/catalog", s.catalog)
+	g.POST("/redactions", s.preview)
+	g.GET("/projects", s.projects)
+	g.POST("/projects", s.createProject)
+	p := g.Group("/projects/:projectID", s.projectAccess)
+	p.GET("", s.project)
+	p.GET("/members", s.members)
+	p.POST("/members", s.saveMember)
+	p.GET("/assets", s.assets)
+	p.POST("/assets", s.createAsset)
+	p.GET("/findings", s.findings)
+	p.POST("/findings", s.createFinding)
+	f := p.Group("/findings/:findingID", s.findingAccess)
+	f.GET("", s.finding)
+	f.PUT("", s.updateFinding)
+	f.GET("/evidence", s.evidence)
+	f.POST("/evidence", s.createEvidence)
+	f.GET("/evidence/:evidenceID/file", s.evidenceFile)
+	f.GET("/validations", s.validations)
+	f.POST("/validations", s.validateFinding)
+}
+func (s *Server) projectAccess(c *gin.Context) {
+	id := c.Param("projectID")
+	if !uuid.MatchString(id) {
+		fail(c, 404, "Project tidak ditemukan")
+		return
+	}
+	var role string
+	err := s.DB.QueryRow(c.Request.Context(), "SELECT role FROM members WHERE project_id=$1 AND subject=$2", id, subject(c)).Scan(&role)
+	if err != nil {
+		if isMissing(err) {
+			fail(c, 404, "Project tidak ditemukan")
+		} else {
+			dbFail(c, err)
+		}
+		return
+	}
+	c.Set("role", role)
+	c.Next()
+}

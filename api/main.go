@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"finding_trail/api/internal/auth"
+	"finding_trail/api/internal/workspace"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gin-gonic/gin"
 )
@@ -34,6 +35,13 @@ func main() {
 	verifier := oidc.NewVerifier(issuer, oidc.NewRemoteKeySet(keyContext, keysURL), &oidc.Config{
 		ClientID: audience, SupportedSigningAlgs: []string{"RS256"},
 	})
+	dbContext, dbCancel := context.WithTimeout(lifetime, 20*time.Second)
+	app, err := workspace.Open(dbContext)
+	dbCancel()
+	if err != nil {
+		log.Fatal("Application database unavailable")
+	}
+	defer app.DB.Close()
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery(), func(c *gin.Context) {
@@ -44,6 +52,7 @@ func main() {
 	_ = router.SetTrustedProxies(nil)
 	router.GET("/healthz", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
 	router.GET("/api/me", auth.RequireToken(verifier), auth.Identity)
+	app.Register(router.Group("/api", auth.RequireToken(verifier)))
 	server := &http.Server{Addr: ":8081", Handler: router, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	go func() {
 		log.Print("FindingTrail API listening on :8081")

@@ -5,10 +5,12 @@ services:
   ports: [127.0.0.1:5432:5432]
   environment:
    POSTGRES_DB: keycloak
+   FINDINGTRAIL_DB_PASSWORD: ${FINDINGTRAIL_DB_PASSWORD:?Set application DB password in .env}
    POSTGRES_USER: findingtrail
    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
   volumes:
    - postgres_data:/var/lib/postgresql/data
+   - ./infra/postgres/10-app.sql:/docker-entrypoint-initdb.d/10-app.sql:ro
   healthcheck:
    test: [CMD-SHELL, pg_isready -U findingtrail -d keycloak]
    interval: 5s
@@ -36,6 +38,12 @@ services:
   environment:
    OIDC_ISSUER: http://localhost:8080/realms/findingtrail
    OIDC_AUDIENCE: findingtrail-api
+   PGHOST: postgres
+   PGPORT: 5432
+   PGDATABASE: findingtrail
+   PGUSER: findingtrail_app
+   PGSSLMODE: disable
+   PGPASSWORD: ${FINDINGTRAIL_DB_PASSWORD:?Set application DB password in .env}
    OIDC_JWKS_URL: http://keycloak:8080/realms/findingtrail/protocol/openid-connect/certs
   ports: [127.0.0.1:8081:8081]
   depends_on: [keycloak]

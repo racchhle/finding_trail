@@ -1,0 +1,46 @@
+name: finding_trail
+services:
+ postgres:
+  image: postgres:17-alpine
+  environment:
+   POSTGRES_DB: keycloak
+   POSTGRES_USER: findingtrail
+   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+  volumes:
+   - postgres_data:/var/lib/postgresql/data
+  healthcheck:
+   test: [CMD-SHELL, pg_isready -U findingtrail -d keycloak]
+   interval: 5s
+   timeout: 3s
+   retries: 20
+ keycloak:
+  image: quay.io/keycloak/keycloak:26.8.2
+  command: [start-dev, --import-realm]
+  environment:
+   KC_DB: postgres
+   KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+   KC_DB_USERNAME: findingtrail
+   KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+   KC_HOSTNAME: http://localhost:8080
+   KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+   KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set local admin password in .env}
+  ports: [127.0.0.1:8080:8080]
+  volumes:
+   - ./infra/keycloak/findingtrail-realm.json:/opt/keycloak/data/import/findingtrail-realm.json:ro
+  depends_on:
+   postgres:
+    condition: service_healthy
+ api:
+  build: ./api
+  environment:
+   OIDC_ISSUER: http://localhost:8080/realms/findingtrail
+   OIDC_AUDIENCE: findingtrail-api
+   OIDC_JWKS_URL: http://keycloak:8080/realms/findingtrail/protocol/openid-connect/certs
+  ports: [127.0.0.1:8081:8081]
+  depends_on: [keycloak]
+ web:
+  build: ./web
+  ports: [127.0.0.1:5173:5173]
+  depends_on: [api]
+volumes:
+ postgres_data:

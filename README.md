@@ -91,6 +91,14 @@ Changes use the current finding version. If another person/tab changes it, the A
 
 Migration 003 preserves existing records and adds `finding_events` plus workflow fields. Activity is append-only through the application; retest results reference their original requests and only one result can exist per request. See [M4 contract](docs/m4-remediation-retest.md) and [verification](docs/m4-verification.md).
 
+## Project summary and PDF reports (M5)
+
+Open **Ringkasan** to view scope, severity, and status counts. Pentesters see the whole project; developers see only assigned non-draft findings.
+
+As a project pentester, open **Laporan PDF**, select findings, then choose evidence individually. Nothing is selected by default. Review the included scope, finding details, and complete validation/remediation/retest history, acknowledge review, and select **Unduh laporan PDF**. Deselecting a finding also removes its selected evidence. You can export scope alone. The PDF includes only explicitly selected evidence, with a snapshot timestamp in WIB.
+
+Limits: 50 findings, 50 evidence items, 500 scope assets, 400 KB serialized snapshot text/metadata, 1,000 history entries, 10 MiB images / 12 million decoded pixels, 150 pages, 25 MiB output. Two concurrent exports per API process. Reduce selections when a limit is exceeded; scope over 500 assets needs a future filtered export workflow. Export is authenticated, generated in memory, and not stored as a public file. See [M5 contract](docs/m5-reports.md) and [verification](docs/m5-verification.md).
+
 ## Verification commands
 
 ```powershell

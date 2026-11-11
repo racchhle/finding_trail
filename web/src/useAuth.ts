@@ -78,7 +78,7 @@ export function useAuth() {
  }
  const api: API = {
   async json<T>(path: string, options?: RequestInit): Promise<T> { return (await authorized(path, options)).json() as Promise<T> },
-  async blob(path: string) { return (await authorized(path)).blob() },
+  async blob(path: string, options?: RequestInit) { return (await authorized(path, options)).blob() },
  }
  return { identity, signedIn, busy, message, login, logout, verifyAPI, api }
 }

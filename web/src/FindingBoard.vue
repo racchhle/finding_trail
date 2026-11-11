@@ -3,10 +3,10 @@ import { onMounted, shallowRef } from 'vue'
 import { useAPI, errorMessage, statusLabels, type Finding, type Page } from './api'
 import FindingEditor from './FindingEditor.vue'
 import FindingDetail from './FindingDetail.vue'
-const { projectId, editable } = defineProps<{ projectId: string; editable: boolean }>()
+const { projectId, editable, initialFindingId = '' } = defineProps<{ projectId: string; editable: boolean; initialFindingId?: string }>()
 const api = useAPI()
 const findings = shallowRef<Finding[]>([])
-const selected = shallowRef('')
+const selected = shallowRef(initialFindingId)
 const creating = shallowRef(false)
 const hasMore = shallowRef(false)
 const busy = shallowRef(false)
@@ -23,7 +23,7 @@ onMounted(() => load())
  <template v-else>
   <div class="section-heading"><div><h2>Temuan keamanan</h2><p class="muted">{{ editable ? 'Catat temuan, tinjau bukti, lalu validasi sebelum diteruskan ke developer.' : 'Temuan tervalidasi yang ditugaskan kepadamu.' }}</p></div><button v-if="editable" class="button primary" @click="creating = true">+ Temuan manual</button></div>
   <p v-if="busy" role="status">Memuat temuan...</p><div v-if="!busy && !findings.length" class="surface empty"><h3>Belum ada temuan</h3><p>{{ editable ? 'Mulai dengan mencatat satu temuan manual pada aset dalam scope.' : 'Belum ada temuan tervalidasi yang ditugaskan kepadamu.' }}</p></div>
-  <ul class="finding-list"><li v-for="finding in findings" :key="finding.id"><button class="finding-row" @click="selected = finding.id"><div><span class="badge" :class="finding.severity">{{ finding.severity }}</span><h3>{{ finding.title }}</h3><span class="muted">{{ finding.endpoint || 'Endpoint belum diisi' }}</span></div><span class="badge">{{ statusLabels[finding.status] }}</span></button></li></ul>
+  <ul class="finding-list"><li v-for="finding in findings" :key="finding.id"><button class="finding-row" @click="selected = finding.id"><div><span class="badge" :class="finding.severity">{{ finding.severity }}</span><h3>{{ finding.title }}</h3><span v-if="finding.source === 'nuclei'" class="hint">Nuclei · {{ finding.templateId }}</span><span class="muted">{{ finding.endpoint || 'Endpoint belum diisi' }}</span></div><span class="badge">{{ statusLabels[finding.status] }}</span></button></li></ul>
   <button v-if="hasMore" class="button secondary" :disabled="busy" @click="load(true)">Muat temuan lainnya</button>
  </template>
 </template>

@@ -1,0 +1,4 @@
+{"template-id":"synthetic-example-one","type":"http","matched-at":"https://shop.example.test/api/products","info":{"name":"Temuan demo fiktif untuk impor","severity":"high","description":"Data fiktif untuk memeriksa alur pratinjau. Belum ada dampak yang divalidasi.","remediation":"Tinjau kondisi dan rekomendasi sebelum validasi."}}
+{"template-id":"synthetic-example-outside","type":"http","matched-at":"https://outside.example.test/api","info":{"name":"Contoh hasil di luar scope","severity":"medium"}}
+{"template-id":"synthetic-example-unknown","type":"http","matched-at":"https://shop.example.test/api/context","info":{"name":"Contoh severity yang perlu ditentukan","severity":"unknown"}}
+{"template-id":"synthetic-example-one","type":"http","matched-at":"https://shop.example.test/api/products","info":{"name":"Duplikat hasil pertama","severity":"high"}}

@@ -2,7 +2,7 @@
 
 Workspace pentest web & API. Repository name: `finding_trail`.
 
-Implemented: M1 project/membership/scope foundation and M2 manual findings, reviewed evidence, VRT baseline severity and pentester validation. Stack: Vue 3 + TypeScript, Go + Gin, PostgreSQL and Keycloak.
+Implemented: M1 project/membership/scope foundation, M2 manual findings/reviewed evidence/validation, and M3 Nuclei JSONL import with scope preview and duplicate protection. Stack: Vue 3 + TypeScript, Go + Gin, PostgreSQL and Keycloak.
 
 ## Run locally
 
@@ -41,7 +41,7 @@ Admin credentials in .env are for the master realm's administration console. Cre
 6. Record a validation decision and observed impact. High/Critical require evidence and severity reason. A catalogue deviation or manual/context-specific rating requires a reason. False positive requires a note.
 7. The assigned developer can view validated findings and their reviewed evidence. Other project members do not automatically gain access to these findings. Drafts remain visible to pentesters only.
 
-M3 Nuclei import, M4 remediation/retest and M5 PDF reports remain upcoming. Validated records are read-only in M2; draft findings can be edited and evidence added. Project/member/asset deletion is not provided in this increment.
+M4 remediation/retest and M5 PDF reports remain upcoming. Validated records are read-only in M2; draft findings can be edited and evidence added. Project/member/asset deletion is not provided in this increment.
 
 ## Navicat
 
@@ -56,8 +56,23 @@ The existing `keycloak` database remains for Keycloak. Create a second PostgreSQ
 | User | findingtrail_app |
 | Password | FINDINGTRAIL_DB_PASSWORD from .env |
 
-Open `findingtrail > public > Tables`: projects, members, assets, findings, evidence, validations, schema_migrations. Evidence screenshot bytes reside in the application database; download access is checked through the API. The application role is not a PostgreSQL superuser and does not own the Keycloak database.
+Open `findingtrail > public > Tables`: projects, members, assets, findings, evidence, validations, nuclei_results, schema_migrations. Evidence screenshot bytes reside in the application database; download access is checked through the API. The application role is not a PostgreSQL superuser and does not own the Keycloak database.
 
+## Nuclei JSONL import (M3)
+
+1. Open a project as a pentester, then select **Imports**.
+2. Choose a `.jsonl` report and select **Buat pratinjau**. Each nonempty line must be a Nuclei result object.
+3. Inspect matched, unmatched, duplicate and malformed rows. Hostnames match exactly; register subdomains separately. IP matching does not resolve domain names. Ports, API scheme and path boundaries are enforced locally without contacting targets.
+4. If multiple assets/environments match, select the correct one. Unknown source severity requires an explicit final draft rating. Unmatched rows cannot be selected: complete scope and preview again, or record a finding manually.
+5. Choose up to 100 rows, acknowledge review, then **Simpan ... hasil sebagai draf**. Use **Buka temuan** to continue M2 evidence review and validation. Re-importing the same results does not duplicate or overwrite an existing draft/review.
+
+Limits: UTF-8, 2 MiB per report, 1000 nonempty records, 128 KiB per line; 100 selections per commit, 10000 project assets and at most 20 matching candidates per result. Nested path encodings and overly ambiguous scope are flagged for manual review. Supported protocol types: http, headless, dns, tcp/network, ssl. Reports containing unsupported result types or negative matcher/error events show row-level errors.
+
+The original file, request/response, extracted values and embedded templates are not stored. Imported metadata is redacted and source template/severity/endpoint preserved separately from editable finding fields. No source severity is presented as an observed impact or an automatic VRT rating. Raw evidence still needs the M2 review flow.
+
+Try the synthetic [nuclei-demo.jsonl](examples/nuclei-demo.jsonl): first add an API asset `https://shop.example.test/api` with environment `staging` and blank additional ports/path. The sample includes a matched row, an out-of-scope row, an unknown severity and a duplicate. It contains fictional data and does not require running a scan.
+
+The new `nuclei_results` table records project-specific fingerprints, source file hashes/line numbers and imported finding IDs. Migration 002 adds source provenance fields without resetting existing data. See [M3 contract](docs/m3-nuclei-import.md) and [verification](docs/m3-verification.md).
 ## Verification commands
 
 ```powershell
@@ -65,7 +80,7 @@ Open `findingtrail > public > Tables`: projects, members, assets, findings, evid
 docker run --rm --network finding_trail_default --env-file .env --env PGHOST=postgres --env PGDATABASE=findingtrail --env PGUSER=findingtrail_app --env PGSSLMODE=disable --mount type=bind,source="${PWD}/api",target=/app -w /app golang:1.26.11 sh -c 'export PGPASSWORD="$FINDINGTRAIL_DB_PASSWORD"; go test -tags integration ./... && go vet ./...'
 
 # Frontend build and types.
-docker run --rm --mount type=bind,source="${PWD}/web",target=/app -w /app node:22-alpine sh -c 'npm ci --ignore-scripts && npm run build && npm audit --audit-level=high'
+docker run --rm --mount type=bind,source="${PWD}/web",target=/app -w /app node:22-alpine sh -c 'npm ci --ignore-scripts && npm test && npm run build && npm audit --audit-level=high'
 
 # Real Keycloak protocol integration with two temporary accounts, cleaned up afterward.
 docker run --rm --network finding_trail_default --env-file .env --mount type=bind,source="${PWD}/scripts",target=/tests,readonly node:22-alpine node /tests/smoke-auth.mjs

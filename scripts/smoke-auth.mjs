@@ -102,6 +102,11 @@ try {
   const tokens = await exchange.json()
   const identityResponse = await fetch(`${api}/api/me`, {headers:{Authorization:`Bearer ${tokens.access_token}`}})
   assert.equal(identityResponse.status, 200, 'real Keycloak token must be accepted')
+  const inaccessibleImport = `${api}/api/projects/00000000-0000-4000-8000-000000000001/imports/preview`
+  const deniedImport = await fetch(inaccessibleImport, {method:'POST',headers:{Authorization:`Bearer ${tokens.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({content:'{}'})})
+  assert.equal(deniedImport.status,404,'import preview must not expose an inaccessible project')
+  const anonymousImport = await fetch(inaccessibleImport,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'{}'})})
+  assert.equal(anonymousImport.status,401,'import endpoint must require a real token')
   const projectResponse = await fetch(`${api}/api/projects`, {headers:{Authorization:`Bearer ${tokens.access_token}`}})
   assert.equal(projectResponse.status,200,'authenticated project route failed')
   assert(Array.isArray((await projectResponse.json()).items))

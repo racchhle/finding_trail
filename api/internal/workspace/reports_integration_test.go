@@ -23,6 +23,9 @@ func TestReportAccessAndSelection(t *testing.T) {
 	if pt["total"] != float64(2) || dev["total"] != float64(1) || other["total"] != float64(0) {
 		t.Fatal("summary leaks or omits findings")
 	}
+	if dev["coverage"] != nil || pt["coverage"] == nil {
+		t.Fatal("scan coverage must only be visible to the project pentester")
+	}
 	call(t, r, bob, "POST", base+"/reports/pdf", map[string]any{}, 403)
 	call(t, r, alice, "POST", base+"/reports/pdf", map[string]any{"findingIds": []string{id}, "reviewed": false}, 400)
 	evidence := call(t, r, alice, "GET", path+"/report-evidence", nil, 200)["items"].([]any)

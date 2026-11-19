@@ -1,4 +1,8 @@
 name: finding_trail
+x-scan-limits: &scan-limits
+ SCAN_RATE: ${SCAN_RATE:-5}
+ SCAN_CONCURRENCY: ${SCAN_CONCURRENCY:-2}
+ SCAN_TIMEOUT_SECONDS: ${SCAN_TIMEOUT_SECONDS:-900}
 services:
  postgres:
   image: postgres:17-alpine
@@ -30,14 +34,18 @@ services:
   ports: [127.0.0.1:8080:8080]
   volumes:
    - ./infra/keycloak/findingtrail-realm.json:/opt/keycloak/data/import/findingtrail-realm.json:ro
+   - ./infra/keycloak/themes/findingtrail:/opt/keycloak/themes/findingtrail:ro
   depends_on:
    postgres:
     condition: service_healthy
  api:
   build: ./api
   environment:
+   <<: *scan-limits
    OIDC_ISSUER: http://localhost:8080/realms/findingtrail
    OIDC_AUDIENCE: findingtrail-api
+   PDCP_API_KEY: ${PDCP_API_KEY:-}
+   SCAN_ALLOWED_CIDRS: ${SCAN_ALLOWED_CIDRS:-}
    PGHOST: postgres
    PGPORT: 5432
    PGDATABASE: findingtrail
@@ -47,6 +55,31 @@ services:
    OIDC_JWKS_URL: http://keycloak:8080/realms/findingtrail/protocol/openid-connect/certs
   ports: [127.0.0.1:8081:8081]
   depends_on: [keycloak]
+ scan-worker:
+  build:
+   context: ./api
+   dockerfile: Worker.Dockerfile
+  init: true
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  mem_limit: 1g
+  cpus: 1.0
+  stop_grace_period: 15s
+  tmpfs:
+   - /tmp:size=134217728,mode=1777
+  environment:
+   <<: *scan-limits
+   SCAN_ALLOWED_CIDRS: ${SCAN_ALLOWED_CIDRS:-}
+   PGHOST: postgres
+   PGPORT: 5432
+   PGDATABASE: findingtrail
+   PGUSER: findingtrail_app
+   PGSSLMODE: disable
+   PGPASSWORD: ${FINDINGTRAIL_DB_PASSWORD:?Set application DB password in .env}
+  depends_on: [api]
  web:
   build: ./web
   ports: [127.0.0.1:5173:5173]

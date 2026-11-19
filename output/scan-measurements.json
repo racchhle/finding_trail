@@ -1,0 +1,681 @@
+{
+    "measuredAtUtc":  "2026-11-12T08:38:08.9312339Z",
+    "note":  "Synthetic local fixture: 10 targets, 4 bundled templates, one active worker, 5 requests/second. Not a production capacity benchmark.",
+    "worker":  "findingtrail-measure-269fa43a",
+    "idle":  [
+                 {
+                     "BlockIO":  "0B / 0B",
+                     "CPUPerc":  "0.00%",
+                     "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                     "ID":  "3317c7f78436",
+                     "MemPerc":  "0.08%",
+                     "MemUsage":  "5.965MiB / 7.619GiB",
+                     "Name":  "finding_trail-api-1",
+                     "NetIO":  "3.2kB / 1.82kB",
+                     "PIDs":  "8"
+                 },
+                 {
+                     "BlockIO":  "260MB / 183MB",
+                     "CPUPerc":  "0.15%",
+                     "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                     "ID":  "1fd21192e768",
+                     "MemPerc":  "9.59%",
+                     "MemUsage":  "748.2MiB / 7.619GiB",
+                     "Name":  "finding_trail-keycloak-1",
+                     "NetIO":  "10.2MB / 27.6MB",
+                     "PIDs":  "67"
+                 },
+                 {
+                     "BlockIO":  "104MB / 64MB",
+                     "CPUPerc":  "0.69%",
+                     "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                     "ID":  "5348159f52ae",
+                     "MemPerc":  "0.85%",
+                     "MemUsage":  "66.51MiB / 7.619GiB",
+                     "Name":  "finding_trail-postgres-1",
+                     "NetIO":  "26.5MB / 20.3MB",
+                     "PIDs":  "11"
+                 },
+                 {
+                     "BlockIO":  "0B / 1.38MB",
+                     "CPUPerc":  "0.15%",
+                     "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                     "ID":  "a40b76051f2e",
+                     "MemPerc":  "1.16%",
+                     "MemUsage":  "90.11MiB / 7.619GiB",
+                     "Name":  "finding_trail-web-1",
+                     "NetIO":  "1.25kB / 126B",
+                     "PIDs":  "37"
+                 },
+                 {
+                     "BlockIO":  "0B / 0B",
+                     "CPUPerc":  "0.11%",
+                     "Container":  "findingtrail-measure-269fa43a",
+                     "ID":  "a31dc9c15089",
+                     "MemPerc":  "0.63%",
+                     "MemUsage":  "6.434MiB / 1GiB",
+                     "Name":  "findingtrail-measure-269fa43a",
+                     "NetIO":  "6.13kB / 6.88kB",
+                     "PIDs":  "8"
+                 }
+             ],
+    "samples":  [
+                    {
+                        "utc":  "2026-11-12T08:37:48.5759931Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.08%",
+                                               "MemUsage":  "5.965MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.28kB / 1.86kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.13%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.59%",
+                                               "MemUsage":  "748.2MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "67"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 64.2MB",
+                                               "CPUPerc":  "1.19%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "67.5MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.6MB / 20.3MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.11%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "1.15%",
+                                               "MemUsage":  "90.08MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "12.29%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "4.34%",
+                                               "MemUsage":  "44.43MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "17.5kB / 18.9kB",
+                                               "PIDs":  "15"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:37:50.4218549Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.08%",
+                                               "MemUsage":  "5.965MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.28kB / 1.86kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.17%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.59%",
+                                               "MemUsage":  "748.2MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "67"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 64.2MB",
+                                               "CPUPerc":  "1.12%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "67.56MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.6MB / 20.3MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "13.90%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "1.00%",
+                                               "MemUsage":  "78.06MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "3.65%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "4.53%",
+                                               "MemUsage":  "46.42MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "50.9kB / 59.3kB",
+                                               "PIDs":  "15"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:37:52.4143651Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.08%",
+                                               "MemUsage":  "5.965MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.28kB / 1.86kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.18%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.59%",
+                                               "MemUsage":  "748.2MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "67"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 64.3MB",
+                                               "CPUPerc":  "1.43%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "67.56MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.6MB / 20.4MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.16%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77.12MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "5.07%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "4.65%",
+                                               "MemUsage":  "47.66MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "84.6kB / 99.1kB",
+                                               "PIDs":  "17"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:37:54.4338317Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.08%",
+                                               "MemUsage":  "5.965MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.28kB / 1.86kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.17%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.59%",
+                                               "MemUsage":  "748.2MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "67"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 64.6MB",
+                                               "CPUPerc":  "4.98%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "68.02MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.7MB / 20.4MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.07%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77.09MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "5.51%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "4.80%",
+                                               "MemUsage":  "49.15MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "157kB / 200kB",
+                                               "PIDs":  "17"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:37:56.4624148Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.08%",
+                                               "MemUsage":  "5.965MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.35kB / 1.93kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.18%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.59%",
+                                               "MemUsage":  "748.5MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "67"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 64.7MB",
+                                               "CPUPerc":  "2.11%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "67.65MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.8MB / 20.5MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.11%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77.08MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "5.99%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "0.98%",
+                                               "MemUsage":  "10.05MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "219kB / 286kB",
+                                               "PIDs":  "11"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:37:58.7318586Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.07%",
+                                               "MemUsage":  "5.727MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.35kB / 1.93kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.16%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.60%",
+                                               "MemUsage":  "748.9MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "68"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 64.8MB",
+                                               "CPUPerc":  "1.31%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "68.2MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.8MB / 20.5MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.16%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77.06MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "13.41%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "4.66%",
+                                               "MemUsage":  "47.75MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "236kB / 303kB",
+                                               "PIDs":  "18"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:38:00.5087355Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.07%",
+                                               "MemUsage":  "5.727MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.35kB / 1.93kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.15%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.60%",
+                                               "MemUsage":  "748.9MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "68"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 64.9MB",
+                                               "CPUPerc":  "1.30%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "67.68MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.9MB / 20.5MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.09%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77.04MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "5.02%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "4.74%",
+                                               "MemUsage":  "48.5MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "273kB / 347kB",
+                                               "PIDs":  "18"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:38:02.5315028Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.07%",
+                                               "MemUsage":  "5.727MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.35kB / 1.93kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.20%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.60%",
+                                               "MemUsage":  "748.9MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "68"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 65MB",
+                                               "CPUPerc":  "1.40%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "67.57MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "26.9MB / 20.6MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.09%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77.04MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "5.44%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "4.93%",
+                                               "MemUsage":  "50.47MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "310kB / 391kB",
+                                               "PIDs":  "18"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:38:04.5274935Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.07%",
+                                               "MemUsage":  "5.727MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.35kB / 1.93kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.17%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.60%",
+                                               "MemUsage":  "748.9MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "68"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 65.1MB",
+                                               "CPUPerc":  "4.40%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.88%",
+                                               "MemUsage":  "68.4MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "27MB / 20.6MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.10%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77.01MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "5.45%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "5.05%",
+                                               "MemUsage":  "51.69MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "376kB / 475kB",
+                                               "PIDs":  "19"
+                                           }
+                                       ]
+                    },
+                    {
+                        "utc":  "2026-11-12T08:38:06.5687237Z",
+                        "containers":  [
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "0.00%",
+                                               "Container":  "3317c7f784364a3e49a468cabc73cb1194d32e2917d538cd26bbf937c787ed77",
+                                               "ID":  "3317c7f78436",
+                                               "MemPerc":  "0.07%",
+                                               "MemUsage":  "5.727MiB / 7.619GiB",
+                                               "Name":  "finding_trail-api-1",
+                                               "NetIO":  "3.35kB / 1.93kB",
+                                               "PIDs":  "8"
+                                           },
+                                           {
+                                               "BlockIO":  "260MB / 183MB",
+                                               "CPUPerc":  "0.19%",
+                                               "Container":  "1fd21192e7681f37ca8e93fa0c8870f770b053f6c6211aaa8af80e6ab9e5d09a",
+                                               "ID":  "1fd21192e768",
+                                               "MemPerc":  "9.60%",
+                                               "MemUsage":  "748.9MiB / 7.619GiB",
+                                               "Name":  "finding_trail-keycloak-1",
+                                               "NetIO":  "10.2MB / 27.6MB",
+                                               "PIDs":  "68"
+                                           },
+                                           {
+                                               "BlockIO":  "104MB / 65.2MB",
+                                               "CPUPerc":  "1.61%",
+                                               "Container":  "5348159f52ae5ae0e1d69beba70b2b519c8cb00ad2fb9cbd52b3d13ce237b414",
+                                               "ID":  "5348159f52ae",
+                                               "MemPerc":  "0.87%",
+                                               "MemUsage":  "68.07MiB / 7.619GiB",
+                                               "Name":  "finding_trail-postgres-1",
+                                               "NetIO":  "27MB / 20.7MB",
+                                               "PIDs":  "11"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 1.38MB",
+                                               "CPUPerc":  "0.08%",
+                                               "Container":  "a40b76051f2e8c42cd0e18028b5dd3cc07556893c3148de911ef5cb993f2313c",
+                                               "ID":  "a40b76051f2e",
+                                               "MemPerc":  "0.99%",
+                                               "MemUsage":  "77MiB / 7.619GiB",
+                                               "Name":  "finding_trail-web-1",
+                                               "NetIO":  "1.29kB / 126B",
+                                               "PIDs":  "37"
+                                           },
+                                           {
+                                               "BlockIO":  "0B / 0B",
+                                               "CPUPerc":  "4.71%",
+                                               "Container":  "findingtrail-measure-269fa43a",
+                                               "ID":  "a31dc9c15089",
+                                               "MemPerc":  "1.01%",
+                                               "MemUsage":  "10.31MiB / 1GiB",
+                                               "Name":  "findingtrail-measure-269fa43a",
+                                               "NetIO":  "433kB / 548kB",
+                                               "PIDs":  "11"
+                                           }
+                                       ]
+                    }
+                ],
+    "job":  {
+                "status":  "completed",
+                "requests":  40,
+                "results":  20,
+                "reason":  "",
+                "startedAt":  "2026-11-12T08:37:49.911587+00:00",
+                "finishedAt":  "2026-11-12T08:37:58.046385+00:00",
+                "durationSeconds":  8.134798
+            },
+    "scheduled":  {
+                      "id":  "ea538bac-9c3a-4e17-bba4-7cadc7894aff",
+                      "status":  "completed",
+                      "requests":  40,
+                      "results":  20,
+                      "reason":  "",
+                      "durationSeconds":  8.118331
+                  }
+}

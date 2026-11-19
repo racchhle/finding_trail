@@ -11,9 +11,10 @@ import (
 )
 
 type reportInput struct {
-	FindingIDs  []string `json:"findingIds"`
-	EvidenceIDs []string `json:"evidenceIds"`
-	Reviewed    bool     `json:"reviewed"`
+	AssessmentID string   `json:"assessmentId"`
+	FindingIDs   []string `json:"findingIds"`
+	EvidenceIDs  []string `json:"evidenceIds"`
+	Reviewed     bool     `json:"reviewed"`
 }
 type reportScope struct{ ID, Kind, Value, Environment, Ports, Path string }
 type reportEvidence struct {
@@ -33,11 +34,33 @@ type reportFinding struct {
 	History                            []reportHistory
 }
 type reportDocument struct {
+	Baseline          *assessment
 	Name, Description string
 	Generated         time.Time
 	Scope             []reportScope
 	Findings          []reportFinding
+	Coverage          scanCoverage
 }
+
+type scanCoverage struct {
+	Completed int `json:"completed"`
+	Active    int `json:"active"`
+	Stopped   int `json:"stopped"`
+	Unscanned int `json:"unscanned"`
+}
+
+// Collapse repeated ports and older jobs before counting the current project scope.
+const coverageSQL = `WITH latest AS (
+ SELECT DISTINCT ON (t->'asset'->>'id') t->'asset'->>'id' AS asset_id,j.status
+ FROM scan_jobs j CROSS JOIN LATERAL jsonb_array_elements(j.targets) t
+ WHERE j.project_id=$1
+ ORDER BY t->'asset'->>'id',j.created_at DESC,j.id
+) SELECT jsonb_build_object(
+ 'completed',count(*) FILTER (WHERE l.status='completed'),
+ 'active',count(*) FILTER (WHERE l.status IN ('queued','running')),
+ 'stopped',count(*) FILTER (WHERE l.status IN ('incomplete','failed','cancelled')),
+ 'unscanned',count(*) FILTER (WHERE l.status IS NULL))
+ FROM assets a LEFT JOIN latest l ON l.asset_id=a.id::text WHERE a.project_id=$1`
 
 var errReportSelection = errors.New("selection unavailable")
 var errReportLimit = errors.New("report limit exceeded")
@@ -48,6 +71,7 @@ func (s *Server) projectSummary(c *gin.Context) {
  SELECT f.status,f.severity FROM findings f JOIN members m ON m.project_id=f.project_id
  WHERE f.project_id=$1 AND m.subject=$2 AND (m.role='pentester' OR (f.assigned_to=$2 AND f.status<>'draft'))
  ) SELECT jsonb_build_object('total',(SELECT count(*) FROM visible),'scopeCount',(SELECT count(*) FROM assets WHERE project_id=$1),
+ 'coverage',CASE WHEN EXISTS(SELECT 1 FROM members WHERE project_id=$1 AND subject=$2 AND role='pentester') THEN (`+coverageSQL+`) END,
  'byStatus',coalesce((SELECT jsonb_object_agg(status,n) FROM (SELECT status,count(*) n FROM visible GROUP BY status) x),'{}'::jsonb),
  'bySeverity',coalesce((SELECT jsonb_object_agg(severity,n) FROM (SELECT severity,count(*) n FROM visible WHERE status<>'false_positive' GROUP BY severity) x),'{}'::jsonb))`, c.Param("projectID"), subject(c)).Scan(&raw)
 	if err != nil {
@@ -81,6 +105,10 @@ func (s *Server) exportReport(c *gin.Context) {
 	}
 	var input reportInput
 	if !bindLimit(c, &input, 16384) {
+		return
+	}
+	if input.AssessmentID != "" && !uuid.MatchString(input.AssessmentID) {
+		fail(c, 400, "ID penilaian tidak valid")
 		return
 	}
 	if !input.Reviewed || !validReportIDs(input.FindingIDs) || !validReportIDs(input.EvidenceIDs) {
@@ -192,6 +220,31 @@ func loadReport(ctx context.Context, tx pgx.Tx, project, actor string, input rep
 		return doc, err
 	}
 	indexes := map[string]int{}
+	if input.AssessmentID != "" {
+		var b assessment
+		err := tx.QueryRow(ctx, `SELECT name,created_at,scope,
+			(SELECT coalesce(jsonb_object_agg(fid,findings->fid),'{}') FROM unnest($3::text[]) fid WHERE findings ? fid)
+			FROM assessments WHERE project_id=$1 AND id=$2`, project, input.AssessmentID, input.FindingIDs).
+			Scan(&b.Name, &b.Created, &b.Scope, &b.Findings)
+		if isMissing(err) {
+			return doc, errReportSelection
+		}
+		if err != nil {
+			return doc, err
+		}
+		previousJSON, err := json.Marshal(b)
+		if err != nil {
+			return doc, err
+		}
+		budget += len(previousJSON)
+		if budget > 400000 {
+			return doc, errReportLimit
+		}
+		doc.Baseline = &b
+	}
+	if err = tx.QueryRow(ctx, coverageSQL, project).Scan(&doc.Coverage); err != nil {
+		return doc, err
+	}
 	err = readJSON(`SELECT `+findingJSON+` FROM findings f WHERE f.project_id=$1 AND f.id=ANY($2::uuid[]) ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,f.created_at,f.id`, []any{project, input.FindingIDs}, func(raw []byte) error {
 		var f reportFinding
 		if err := json.Unmarshal(raw, &f); err != nil {

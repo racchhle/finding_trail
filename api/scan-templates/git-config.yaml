@@ -1,0 +1,19 @@
+id: findingtrail-exposed-git
+info:
+  name: Konfigurasi Git dapat diakses publik
+  author: findingtrail
+  severity: high
+  description: Berkas konfigurasi Git terpapar melalui HTTP. Hasil memerlukan validasi pentester.
+  remediation: Blokir akses HTTP ke direktori .git dan hapus metadata Git dari deployment.
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.git/config"
+    redirects: false
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["[core]", "repositoryformatversion"]
+        condition: and

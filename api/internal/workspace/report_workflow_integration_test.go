@@ -33,6 +33,9 @@ func TestReportFullWorkflow(t *testing.T) {
 	aid := call(t, r, alice, "POST", base+"/assets", map[string]any{"kind": "api", "value": "https://shop.example.test/api", "environment": "staging", "path": "/orders"}, 201)["id"].(string)
 	fid := call(t, r, alice, "POST", base+"/findings", map[string]any{"assetId": aid, "title": "Kontrol akses pada detail pesanan", "endpoint": "https://shop.example.test/api/orders/1001", "description": "Akun pengujian A dapat membaca detail pesanan fiktif milik akun B dengan mengganti ID pesanan.", "impact": "Data pesanan sintetis lintas akun terlihat. Tidak menggunakan data pelanggan nyata.", "recommendation": "Validasi kepemilikan pesanan di server untuk setiap permintaan dan tambahkan pengujian regresi akses lintas akun.", "assignedTo": bob, "severity": "high", "ratingReason": "Akses baca lintas akun dibuktikan pada environment staging dengan data sintetis."}, 201)["id"].(string)
 	path := base + "/findings/" + fid
+	call(t, r, bob, "POST", base+"/assessments", map[string]any{"name": "Denied"}, 403)
+	baseline := call(t, r, alice, "POST", base+"/assessments", map[string]any{"name": "Penilaian awal"}, 201)["id"].(string)
+	call(t, r, alice, "POST", base+"/assets", map[string]any{"kind": "domain", "value": "baru.example.test", "environment": "staging"}, 201)
 	chosen := call(t, r, alice, "POST", path+"/evidence", map[string]any{"kind": "request_response", "title": "Respons lintas akun (sintetis)", "text": "BUKTI_DIPILIH_M5\nGET /api/orders/1001 HTTP/1.1\nAuthorization: Bearer synthetic-secret\n\nHTTP/1.1 200 OK\n{\"orderId\":1001,\"owner\":\"synthetic-user-B\"}", "reviewed": true}, 201)["id"].(string)
 	omitted := call(t, r, alice, "POST", path+"/evidence", map[string]any{"kind": "note", "title": "JANGAN_EKSPOR_M5_TITLE", "text": "JANGAN_EKSPOR_M5_TEXT", "reviewed": true}, 201)["id"].(string)
 	img := image.NewRGBA(image.Rect(0, 0, 640, 250))
@@ -66,12 +69,15 @@ func TestReportFullWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback(context.Background())
-	doc, err := loadReport(context.Background(), tx, id, alice, reportInput{FindingIDs: []string{fid}, EvidenceIDs: []string{chosen, screenshot}, Reviewed: true})
+	doc, err := loadReport(context.Background(), tx, id, alice, reportInput{AssessmentID: baseline, FindingIDs: []string{fid}, EvidenceIDs: []string{chosen, screenshot}, Reviewed: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(doc.Findings) != 1 || len(doc.Findings[0].Evidence) != 2 || len(doc.Findings[0].History) != 8 {
 		t.Fatalf("incomplete snapshot: %+v", doc)
+	}
+	if doc.Baseline == nil || len(doc.Baseline.Scope) != 1 || len(doc.Scope) != 2 || doc.Baseline.Findings[fid].Status != "draft" {
+		t.Fatal("comparison did not preserve the earlier state")
 	}
 	raw, _ := json.Marshal(doc)
 	for _, secret := range []string{omitted, "JANGAN_EKSPOR_M5", "TEMUAN_TIDAK_DIPILIH", "synthetic-secret"} {
@@ -79,7 +85,7 @@ func TestReportFullWorkflow(t *testing.T) {
 			t.Fatalf("unselected or secret data in snapshot: %s", secret)
 		}
 	}
-	payload, _ := json.Marshal(map[string]any{"findingIds": []string{fid}, "evidenceIds": []string{chosen, screenshot}, "reviewed": true})
+	payload, _ := json.Marshal(map[string]any{"assessmentId": baseline, "findingIds": []string{fid}, "evidenceIds": []string{chosen, screenshot}, "reviewed": true})
 	req := httptest.NewRequest("POST", base+"/reports/pdf", bytes.NewReader(payload))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Test-Subject", alice)

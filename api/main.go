@@ -24,6 +24,23 @@ func required(name string) string {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "scan-worker" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		cfg, err := workspace.ScanConfigFromEnv()
+		if err != nil {
+			log.Fatal("Invalid scan worker configuration")
+		}
+		app, err := workspace.Open(ctx)
+		if err != nil {
+			log.Fatal("Scan worker database unavailable")
+		}
+		defer app.DB.Close()
+		if err = app.RunScanWorker(ctx, cfg); err != nil {
+			log.Fatal("Scan worker stopped")
+		}
+		return
+	}
 	issuer := required("OIDC_ISSUER")
 	audience := required("OIDC_AUDIENCE")
 	// JWKS uses the internal Docker address; issuer validation always uses the public URL.

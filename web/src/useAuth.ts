@@ -68,7 +68,7 @@ export function useAuth() {
   const headers = new Headers(options?.headers)
   headers.set('Authorization', `Bearer ${client.token}`)
   if (options?.body) headers.set('Content-Type', 'application/json')
-  const response = await fetch('/api' + path, { ...options, headers, cache: 'no-store', signal: AbortSignal.timeout(15000) })
+  const response = await fetch('/api' + path, { ...options, headers, cache: 'no-store', signal: options?.signal ?? AbortSignal.timeout(15000) })
   if (!response.ok) {
    if (response.status === 401) { identity.value = null; message.value = 'Sesi berakhir. Keluar lalu masuk kembali.' }
    const payload = await response.json().catch(() => null) as { error?: unknown } | null

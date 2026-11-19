@@ -260,6 +260,11 @@ func renderReport(ctx context.Context, doc reportDocument) ([]byte, error) {
 	p.text("Metadata temuan, validasi, dan riwayat perbaikan/retest disertakan. Lampiran bukti hanya disertakan bila dipilih saat ekspor. Laporan adalah snapshot pada waktu di atas.", false, 9)
 	p.page()
 	p.text("Scope pengujian", true, 22)
+	p.heading("Cakupan scan HTTP baseline")
+	p.text("Setiap aset Scope dihitung satu kali berdasarkan pekerjaan scan terakhir yang menargetkannya.", false, 10)
+	p.text(fmt.Sprintf("Selesai: %d   |   Antre atau berjalan: %d", doc.Coverage.Completed, doc.Coverage.Active), true, 11)
+	p.text(fmt.Sprintf("Tidak tuntas: %d   |   Belum ada scan: %d", doc.Coverage.Stopped, doc.Coverage.Unscanned), true, 11)
+	p.text("Tidak tuntas mencakup scan tidak lengkap, gagal, atau dibatalkan.", false, 9)
 	if len(doc.Scope) == 0 {
 		p.text("Belum ada aset dalam scope.", false, 11)
 	}
@@ -272,6 +277,10 @@ func renderReport(ctx context.Context, doc reportDocument) ([]byte, error) {
 		if a.Path != "" {
 			p.field("Batas path", a.Path)
 		}
+	}
+	if doc.Baseline != nil {
+		p.page()
+		p.assessmentChanges(doc)
 	}
 	scopes := map[string]reportScope{}
 	for _, a := range doc.Scope {

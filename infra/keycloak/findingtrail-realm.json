@@ -2,6 +2,7 @@
  "realm":"findingtrail",
  "enabled":true,
  "displayName":"FindingTrail",
+ "loginTheme":"findingtrail",
  "registrationAllowed":false,
  "resetPasswordAllowed":false,
  "accessTokenLifespan":300,

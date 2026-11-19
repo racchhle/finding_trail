@@ -11,6 +11,7 @@ FindingTrail dipakai untuk mengelola **scope pengujian, temuan, bukti, perbaikan
 | **Login & akses** | Pengguna login lewat Keycloak. Backend mengecek keanggotaan dan peran untuk setiap project, termasuk saat membuka temuan, lampiran, atau laporan. |
 | **Project & Scope** | Buat project, kelola anggota, dan daftarkan aset berupa **IP, domain, subdomain, atau URL API**. Simpan environment dan batas cakupan seperti port atau path. |
 | **Imports** | Unggah laporan Nuclei `.jsonl`, lihat pratinjau, lalu simpan hasil yang dipilih sebagai draf. Hasil yang belum cocok dengan aset dalam scope ditandai untuk ditinjau. Impor ulang file yang sama tidak membuat draf ganda. |
+| **Scans** | Pentester menjalankan profil HTTP baseline pada aset scope, melihat hasil saat berjalan, membatalkan pekerjaan, dan mengatur jadwal harian/mingguan WIB. Hasil menjadi draf untuk ditinjau; tidak otomatis mengonfirmasi atau menutup temuan. |
 | **Findings** | Catat aset, endpoint, kondisi yang ditemukan, dampak, rekomendasi, severity, dan penanggung jawab. Temuan bisa berasal dari input manual atau hasil impor. |
 | **Evidence & Validation** | Simpan cuplikan request dan response, screenshot, atau ringkasan sqlmap. Samarkan token dan cookie sebelum penyimpanan, lalu beri pentester kesempatan meninjau dan menyamarkan data pribadi. Pentester mencatat dampak yang teramati atau menutup temuan sebagai *false positive* dengan alasan. |
 | **Remediation & Retest** | Developer mencatat perbaikan dan meminta retest. Pentester mencatat hasil berdasarkan kriteria yang disepakati. Retest gagal mengembalikan temuan ke **Dalam Perbaikan** dan riwayat sebelumnya tetap tersimpan. |
@@ -31,7 +32,7 @@ Untuk MVP ada dua peran. **Pentester** mengelola scope, mencatat dan memvalidasi
 
 | Bagian | Keputusan MVP |
 |---|---|
-| **Rule pemeriksaan** | Pemeriksaan Nuclei dijalankan di luar FindingTrail dengan template Nuclei yang sudah ada. FindingTrail membaca laporannya dan menyimpan ID template, aset atau endpoint yang dilaporkan, serta severity sumber. |
+| **Rule pemeriksaan** | FindingTrail dapat menjalankan profil HTTP baseline secara manual atau terjadwal. Pemeriksaan Nuclei yang lebih luas tetap dapat dijalankan terpisah dan diimpor. FindingTrail membaca laporannya dan menyimpan ID template, aset atau endpoint yang dilaporkan, serta severity sumber. |
 | **Rule review** | Aturan bawaan per project. Contohnya, temuan **High** atau **Critical** wajib punya bukti dan alasan severity sebelum diteruskan ke developer. |
 | **Katalog severity** | **Bugcrowd VRT** jadi referensi rating awal untuk kategori yang didukung. Simpan severity sumber, rating awal katalog, dan severity akhir pentester secara terpisah. Jika rating akhir berbeda dari katalog, alasannya dicatat. |
 

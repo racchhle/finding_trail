@@ -1,0 +1,21 @@
+id: findingtrail-nosniff-missing
+info:
+  name: Header X-Content-Type-Options belum diterapkan
+  author: findingtrail
+  severity: info
+  description: Respons sukses belum menyertakan X-Content-Type-Options nosniff. Ini pemeriksaan hardening dan bukan bukti eksploitasi.
+  remediation: Terapkan header X-Content-Type-Options nosniff sesuai kebutuhan aplikasi.
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}"
+    redirects: false
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: header
+        words: ["X-Content-Type-Options:"]
+        case-insensitive: true
+        negative: true

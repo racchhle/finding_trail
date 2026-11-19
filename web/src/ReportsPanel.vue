@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import AssessmentSelector from './AssessmentSelector.vue'
 import { useAPI, body, errorMessage, statusLabels, type Finding, type Page } from './api'
 import { reportSelectionError, type ReportEvidence } from './reportRules'
 const { projectId } = defineProps<{ projectId: string }>()
@@ -16,6 +17,8 @@ const findingIds = ref<string[]>([])
 const evidenceIds = ref<string[]>([])
 const evidence = ref<Record<string, Page<ReportEvidence>>>({})
 const reviewed = shallowRef(false)
+const assessmentId = ref('')
+watch(assessmentId, () => { reviewed.value = false })
 const owners = computed(() => Object.fromEntries(Object.entries(evidence.value).flatMap(([fid,page]) => page.items.map(e => [e.id,fid]))))
 const selectionError = computed(() => reportSelectionError(findingIds.value,evidenceIds.value,owners.value))
 const busy = computed(() => loading.value || downloading.value || !!evidenceLoading.value)
@@ -38,7 +41,7 @@ async function download() {
  if (!reviewed.value || busy.value || selectionError.value) return
  downloading.value = true; error.value = ''; success.value = ''
  try {
-  const pdf = await api.blob(`${base}/reports/pdf`,body({findingIds:findingIds.value,evidenceIds:evidenceIds.value,reviewed:true}))
+  const pdf = await api.blob(`${base}/reports/pdf`,body({findingIds:findingIds.value,evidenceIds:evidenceIds.value,assessmentId:assessmentId.value,reviewed:true}))
   if (pdf.type !== 'application/pdf') throw new Error('Respons laporan bukan PDF. Coba kembali.')
   const url = URL.createObjectURL(pdf)
   const link = document.createElement('a'); link.href = url; link.download = 'findingtrail-report.pdf'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000)
@@ -62,6 +65,8 @@ onMounted(loadFindings)
   <p v-if="loading || evidenceLoading" role="status">Memuat pilihan laporan...</p><button v-if="hasMore" class="button secondary" :disabled="busy" @click="loadFindings">Muat temuan berikutnya</button>
   <p class="hint">{{ findingIds.length }}/50 temuan · {{ evidenceIds.length }}/50 bukti dipilih. Ringkasan PDF dihitung dari pilihan ini.</p>
   <p v-if="selectionError" class="error" role="alert">{{ selectionError }}</p>
+  <AssessmentSelector v-model="assessmentId" :project-id="projectId" :disabled="busy" />
+  <p v-if="assessmentId" class="hint">PDF menyertakan aset yang ditambahkan, berubah, atau dikeluarkan dari Scope sejak pembanding, serta perubahan status, severity, dan hasil retest untuk temuan terpilih.</p>
   <label class="checkbox"><input v-model="reviewed" type="checkbox" :disabled="busy" />Saya sudah meninjau scope, isi temuan, riwayat, dan pilihan bukti untuk laporan ini.</label>
   <p class="hint">Batas ekspor: 500 aset, 400 KB teks snapshot, 1.000 entri riwayat, 10 MiB gambar, 12 juta piksel gambar, 150 halaman. Kurangi pilihan jika batas terlampaui.</p>
   <button class="button primary" :disabled="busy || !reviewed || !!selectionError" @click="download">{{ downloading ? 'Membuat PDF...' : 'Unduh laporan PDF' }}</button>

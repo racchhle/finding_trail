@@ -25,5 +25,5 @@ onMounted(() => load())
 </template>
 
 <style scoped>
-.activity-list{list-style:none;padding:0;margin:20px 0 0}.activity-entry{border-left:2px solid var(--border);padding:0 0 28px 22px;margin-left:5px;overflow-wrap:anywhere}.activity-entry:last-child{padding-bottom:4px}.activity-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.activity-entry p{margin:10px 0}.activity-entry summary{font-size:.84rem;color:var(--green);cursor:pointer}.retest_failed{background:#fce9e4;color:#8c3023}.retest_passed{background:#e2f3e7;color:#20533c}
+.activity-list{list-style:none;padding:0;margin:20px 0 0}.activity-entry{border-left:2px solid var(--border);padding:0 0 28px 22px;margin-left:5px;overflow-wrap:anywhere}.activity-entry:last-child{padding-bottom:4px}.activity-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.activity-entry p{margin:10px 0}.activity-entry summary{font-size:.84rem;color:var(--green);cursor:pointer}.retest_failed{background:#432929;color:#ffd1c5}.retest_passed{background:#233e32;color:#a8e7c9}
 </style>

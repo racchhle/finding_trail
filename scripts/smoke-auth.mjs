@@ -115,6 +115,10 @@ try {
   const deniedRetest = await fetch(inaccessibleActivity.replace('/activity','/retests'),{method:'POST',headers:{Authorization:`Bearer ${tokens.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({expectedVersion:0})})
   assert.equal(deniedRetest.status,404,'retest mutation must hide inaccessible findings')
   const inaccessibleProject = `${api}/api/projects/00000000-0000-4000-8000-000000000001`
+  for (const suffix of ['/scans','/scan-settings','/scan-schedules']) {
+   assert.equal((await fetch(inaccessibleProject+suffix,{headers:{Authorization:`Bearer ${tokens.access_token}`}})).status,404,'scan routes must hide inaccessible projects')
+   assert.equal((await fetch(inaccessibleProject+suffix)).status,401,'scan routes must require authentication')
+  }
   for (const [suffix,method] of [['/summary','GET'],['/reports/pdf','POST'],['/findings/00000000-0000-4000-8000-000000000002/report-evidence','GET']]) {
    const options = {method,headers:{Authorization:`Bearer ${tokens.access_token}`,'Content-Type':'application/json'}}
    if(method==='POST') options.body=JSON.stringify({findingIds:[],evidenceIds:[],reviewed:true})

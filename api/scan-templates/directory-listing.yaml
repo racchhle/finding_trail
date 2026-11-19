@@ -1,0 +1,19 @@
+id: findingtrail-directory-listing
+info:
+  name: Daftar isi direktori dapat diakses
+  author: findingtrail
+  severity: medium
+  description: Halaman HTTP menunjukkan daftar isi direktori. Tinjau sensitivitas berkas yang terpapar.
+  remediation: Nonaktifkan directory listing pada server web.
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    redirects: false
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["<title>Index of", "Parent Directory"]
+        condition: and

@@ -37,5 +37,5 @@ onMounted(() => load())
 </template>
 
 <style scoped>
-.project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px;margin:24px 0}.project-card{background:white;border:1px solid var(--border);border-radius:14px;text-align:left;padding:28px;cursor:pointer;color:inherit;font:inherit}.project-card:hover{border-color:var(--green)}.project-card p{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.project-card h2{overflow-wrap:anywhere}
+.project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px;margin:24px 0}.project-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;text-align:left;padding:28px;cursor:pointer;color:inherit;font:inherit}.project-card:hover{border-color:var(--green)}.project-card p{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.project-card h2{overflow-wrap:anywhere}
 </style>

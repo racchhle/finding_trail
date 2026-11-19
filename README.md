@@ -29,6 +29,12 @@ The provisioning script is idempotent and preserves existing roles/databases/pas
 - API liveness: http://localhost:8081/healthz
 - PostgreSQL: 127.0.0.1:5432
 
+Custom login appearance and activation for existing realms: [FindingTrail login theme](docs/login-theme.md).
+
+## Automatic scans
+
+M6 adds manual HTTP baseline scans, live result updates, daily/weekly WIB schedules, cancellation and history. See [scan operation and limits](docs/scanning.md) and [M6 verification](docs/m6-verification.md). Start the worker with `docker compose up --build -d api web scan-worker`.
+
 ## Accounts and first project
 
 Admin credentials in .env are for the master realm's administration console. Create application users in the **findingtrail** realm, enable them, and set a permanent password in Credentials (Temporary off). A user created in master cannot sign in to FindingTrail.

@@ -1,0 +1,6 @@
+global:
+  scrape_interval: 30s
+scrape_configs:
+  - job_name: certspotter
+    static_configs:
+      - targets: ["certspotter-exporter:9100"]

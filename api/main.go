@@ -24,6 +24,17 @@ func required(name string) string {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "certspotter-inventory" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		app, err := workspace.Open(ctx)
+		if err != nil {
+			log.Fatal("Cert Spotter inventory database unavailable")
+		}
+		defer app.DB.Close()
+		app.ImportCertSpotter(ctx, "/state/certs")
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "scan-worker" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()

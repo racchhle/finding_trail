@@ -36,8 +36,8 @@ func TestWorkspaceMigrationsFromEmptySchema(t *testing.T) {
 		t.Fatal("test did not use its isolated schema")
 	}
 	var version, columns int
-	if err = db.DB.QueryRow(context.Background(), "SELECT max(version) FROM schema_migrations").Scan(&version); err != nil || version != 14 {
-		t.Fatal("fresh schema did not reach version 14")
+	if err = db.DB.QueryRow(context.Background(), "SELECT max(version) FROM schema_migrations").Scan(&version); err != nil || version != 15 {
+		t.Fatal("fresh schema did not reach version 15")
 	}
 	if err = db.DB.QueryRow(context.Background(), "SELECT count(*) FROM information_schema.columns WHERE table_schema=$1 AND table_name='findings' AND column_name IN ('template_id','source_endpoint')", schema).Scan(&columns); err != nil || columns != 2 {
 		t.Fatal("source fields not migrated")

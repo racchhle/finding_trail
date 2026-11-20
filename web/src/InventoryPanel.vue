@@ -15,6 +15,25 @@ const { projectId } = defineProps<{ projectId: string }>()
 const emit = defineEmits<{ openMap: [asset: Asset]; openScan: [id: string]; openFinding: [id: string] }>()
 const api = useAPI()
 const base = `/projects/${projectId}/inventory`
+const checkingMonitor = ref(false), monitorMessage = ref('')
+async function checkMonitor() {
+  checkingMonitor.value = true
+  monitorMessage.value = ''
+  try {
+    const response = await fetch('/monitor/certspotter', { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    if (!response.ok) throw new Error()
+    const report = await response.json()
+    if (report.status !== 'success' || !Array.isArray(report.data?.result)) throw new Error()
+    const count = Number(report.data.result[0]?.value?.[1])
+    monitorMessage.value = count > 0
+      ? `Monitor aktif. Posisi unduhan bertambah pada ${count} log CT dalam 10 menit terakhir.`
+      : 'Belum ada bukti pembacaan terbaru. Jika monitor baru dimulai, tunggu dua menit lalu tes lagi.'
+  } catch {
+    monitorMessage.value = 'Status belum tersedia. Periksa apakah layanan Prometheus lokal berjalan.'
+  } finally {
+    checkingMonitor.value = false
+  }
+}
 const search = ref(''), query = ref(''), status = ref('all'), offset = ref(0), revision = ref(0)
 const page = shallowRef<Page<Row> | null>(null), selected = shallowRef<Row | null>(null)
 const history = shallowRef<Page<Observation> | null>(null), historyOffset = ref(0)
@@ -22,47 +41,7 @@ const error = ref(''), historyError = ref(''), importError = ref(''), message = 
 const environment = ref('staging'), input = ref(''), busy = ref(false)
 const preview = shallowRef<Preview[] | null>(null)
 const limit = 30
-const syncing = ref(false), syncMessage = ref(''), syncError = ref('')
-const choosingDomain = ref(false), loadingDomains = ref(false)
-const domains = shallowRef<Asset[]>([]), chosenDomain = ref('')
-async function openCertificates() {
-  choosingDomain.value = true
-  loadingDomains.value = true
-  domains.value = []
-  chosenDomain.value = ''
-  syncError.value = ''
-  syncMessage.value = ''
-  try {
-    const options: Asset[] = []
-    let start = 0
-    while (true) {
-      const result = await api.json<Page<Asset>>(`/projects/${projectId}/assets?limit=100&offset=${start}`)
-      options.push(...result.items.filter(asset => ['domain','subdomain'].includes(asset.kind)))
-      if (!result.hasMore) break
-      start += result.items.length
-    }
-    domains.value = options
-    chosenDomain.value = options.find(asset => asset.id === selected.value?.asset?.id)?.id ?? options[0]?.id ?? ''
-  } catch (e) { syncError.value = errorMessage(e); choosingDomain.value = false }
-  finally { loadingDomains.value = false }
-}
-function syncChosenDomain() {
-  const asset = domains.value.find(item => item.id === chosenDomain.value)
-  if (asset) syncCertificates(asset)
-}
-async function syncCertificates(asset: Asset) {
-  if (syncing.value) return
-  syncing.value = true
-  syncMessage.value = ''
-  syncError.value = ''
-  try {
-    const result = await api.json<{total: number; added: number}>(`/projects/${projectId}/assets/${asset.id}/certificates`, { method: 'POST', signal: AbortSignal.timeout(45000) })
-    syncMessage.value = `${asset.value} · ${result.total} subdomain dari crt.sh, ${result.added} baru pertama tercatat dari sumber ini.`
-    choosingDomain.value = false
-    revision.value++
-  } catch (e) { syncError.value = errorMessage(e) }
-  finally { syncing.value = false }
-}
+const syncMessage = ref('')
 watch([environment,input], () => { preview.value = null; message.value = ''; importError.value = '' })
 watch([status,query], () => { offset.value = 0 }, { flush: 'sync' })
 watch([status,query,offset,revision], (next, previous, cleanup) => {
@@ -135,21 +114,10 @@ function inspection(row: Row) {
   <section class="surface inventory">
     <div class="section-heading">
       <h2>Inventaris aset</h2>
-      <button class="button secondary" :disabled="syncing || loadingDomains" :aria-expanded="choosingDomain" @click="openCertificates">Ambil subdomain dari crt.sh</button>
+      <button class="button secondary" :disabled="checkingMonitor" @click="checkMonitor">{{ checkingMonitor ? 'Memeriksa monitor…' : 'Tes monitor Cert Spotter' }}</button>
     </div>
-    <form v-if="choosingDomain" class="filters" @submit.prevent="syncChosenDomain">
-      <p v-if="loadingDomains" role="status">Memuat domain dalam scope…</p>
-      <label v-else-if="domains.length">Domain dalam scope
-        <select v-model="chosenDomain" :disabled="syncing">
-          <option v-for="asset in domains" :key="asset.id" :value="asset.id">{{ asset.value }} · {{ asset.environment }}</option>
-        </select>
-      </label>
-      <p v-else>Tambahkan domain atau subdomain di menu Scope aset untuk mengambil data sertifikat.</p>
-      <button v-if="domains.length" class="button primary" :disabled="syncing">{{ syncing ? 'Menghubungi crt.sh…' : 'Ambil subdomain' }}</button>
-      <button class="button secondary" type="button" :disabled="syncing || loadingDomains" @click="choosingDomain = false">Tutup</button>
-    </form>
+    <p v-if="monitorMessage" role="status">{{ monitorMessage }}</p>
     <p v-if="syncMessage" role="status">{{ syncMessage }}</p>
-    <p v-if="syncError" class="error" role="alert">{{ syncError }}</p>
     <form class="filters" @submit.prevent="query = search.trim(); revision++">
       <label>Cari domain atau IP<input v-model="search" type="search" maxlength="250"></label>
       <label>Status cakupan<select v-model="status"><option value="all">Semua aset</option><option value="scope">Dalam Scope</option><option value="found">Ditemukan</option></select></label>
@@ -184,7 +152,6 @@ function inspection(row: Row) {
       </div>
     </template>
     <div class="actions">
-    <button v-if="selected.asset && ['domain','subdomain'].includes(selected.asset.kind)" class="button secondary" :disabled="syncing" @click="syncCertificates(selected.asset)">{{ syncing ? 'Menghubungi crt.sh…' : 'Ambil subdomain dari crt.sh' }}</button>
     <button v-if="selected.scanId" class="button secondary" @click="emit('openScan',selected.scanId)">Buka scan terakhir</button>
     <button v-if="selected.asset" class="button secondary" @click="emit('openMap',selected.asset)">Buka Asset Map</button>
     <button v-else-if="selected.parent" class="button secondary" @click="emit('openMap',selected.parent)">Buka peta {{ selected.parent.value }}</button>

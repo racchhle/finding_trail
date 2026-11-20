@@ -127,6 +127,16 @@ docker compose down
 
 `down` keeps data volumes. Keep .env out of Git. This localhost development configuration is not a production deployment. Logout disables session refresh; stateless access tokens remain valid until their five-minute expiry.
 
+## Cert Spotter monitoring
+
+Start the optional local monitor with `docker compose --profile monitoring up -d --build certspotter certspotter-metrics certspotter-exporter certspotter-inventory prometheus`. New logs start at their current end. The monitor continues downloading new entries until stopped.
+
+Edit `infra/certspotter/watchlist` to choose domains. The initial entry is SSLMate's public test domain. Use one name per line and prefix it with a dot to include its subdomains. Apply changes with `docker compose restart certspotter`. View certificate notifications with `docker compose logs certspotter`.
+
+The inventory service reads saved certificate records every minute, including discoveries made while the service was offline. Concrete DNS names appear with source **Cert Spotter** in projects and environments with a matching scope domain. A wildcard alone does not identify a concrete host. During a domain scan, the worker queries crt.sh first. If that lookup fails, it uses Subfinder with crt.sh excluded. A successful empty response completes the lookup. The scan detail records the outcome and discovered hosts appear in the inventory.
+
+Open [Prometheus](http://localhost:9090) and query `certspotter_log_max_sth_size - certspotter_log_download_position` for the download backlog per log. Metrics refresh every minute. To pause the monitor and retain its progress, run `docker compose stop certspotter certspotter-metrics certspotter-exporter certspotter-inventory prometheus`.
+
 ## Sources
 
 - [Keycloak adapter / PKCE](https://www.keycloak.org/securing-apps/javascript-adapter)

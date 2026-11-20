@@ -72,9 +72,17 @@ func (s *Server) enrichScanInventory(ctx context.Context, work *scanWork, state 
 		if ctx.Err() != nil || state.authorize(ctx) != nil {
 			break
 		}
-		_, added, _, err := s.collectCertificates(ctx, work.Project, key[0], host)
+		_, added, status, err := s.collectCertificates(ctx, work.Project, key[0], host)
 		if err != nil {
 			lines = append(lines, host+" · "+err.Error())
+			if status == http.StatusBadGateway && ctx.Err() == nil && state.authorize(ctx) == nil {
+				_, added, _, err = s.collectSubfinder(ctx, work.Project, key[0], host)
+				if err != nil {
+					lines = append(lines, host+" · "+err.Error())
+				} else {
+					lines = append(lines, fmt.Sprintf("Subfinder: %s · %d subdomain baru.", host, added))
+				}
+			}
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("crt.sh: %s · %d subdomain baru.", host, added))

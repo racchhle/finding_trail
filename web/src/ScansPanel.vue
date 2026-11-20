@@ -5,6 +5,7 @@ import { scanStatus, scanDays, scanTime, type ScanJob, type ScanDetail, type Sca
 import { scanIsActive, startScanPolling } from './scanPolling'
 import ScanScheduleEditor from './ScanScheduleEditor.vue'
 import ScanJobDetail from './ScanJobDetail.vue'
+import AssetCveCheck from './AssetCveCheck.vue'
 const { projectId, initialAsset, initialJobId = '' } = defineProps<{ projectId: string; initialAsset?: Asset; initialJobId?: string }>()
 const emit = defineEmits<{ openFinding: [id: string]; openMap: [asset: Asset] }>()
 const api = useAPI(), base = '/projects/' + projectId
@@ -92,6 +93,7 @@ onUnmounted(() => { disposed = true; stopPolling?.() })
    <p v-if="selected.length"><strong>{{ selected.length }} aset dipilih:</strong> {{ selectedAssets.map(a => a.value).join(', ') }}</p>
    <button class="button primary" :disabled="busy || !selected.length || selected.length > 10">{{ busy ? 'Memproses…' : 'Mulai scan pada aset terpilih' }}</button>
   </form>
+  <AssetCveCheck v-for="asset in selectedAssets" :key="projectId + asset.id" :asset="asset" />
   <div class="section-heading spaced"><div><h3>Jadwal berulang</h3><p class="hint">Semua jadwal menggunakan WIB (Asia/Jakarta).</p></div><button class="button secondary" :disabled="busy || editing" @click="edit(null)">Tambah jadwal</button></div>
   <p v-if="!schedules.length" class="muted">Belum ada jadwal. Scan hanya berjalan saat dimulai secara manual.</p>
   <ul class="schedule-list"><li v-for="schedule in schedules" :key="schedule.id"><div><strong>{{ schedule.frequency === 'daily' ? 'Setiap hari' : 'Setiap ' + scanDays[schedule.weekday] }} pukul {{ schedule.clock }} WIB</strong><p class="hint">{{ schedule.enabled ? 'Aktif · Berikutnya: ' + scanTime(schedule.nextRunAt) : 'Nonaktif' }} · {{ schedule.targets.length }} target</p><p v-if="schedule.reason" class="error">{{ schedule.reason }}</p></div><button class="button secondary" :disabled="busy" @click="edit(schedule)">Ubah</button></li></ul>

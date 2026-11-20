@@ -122,6 +122,7 @@ func (s *Server) Register(g *gin.RouterGroup) {
 	p.POST("/inventory/services", s.importService)
 	p.POST("/assets/:assetID/chaos", s.syncChaos)
 	p.POST("/assets/:assetID/certificates", s.syncCertificates)
+	p.POST("/assets/:assetID/subfinder", s.syncSubfinder)
 	p.POST("/assets/:assetID/httpx", s.inspectHTTPX)
 	p.GET("/inventory/history", s.inventoryHistory)
 	p.POST("/inventory/preview", s.inventoryImport)

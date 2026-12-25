@@ -1,12 +1,76 @@
 # FindingTrail
 
-Workspace pentest web & API. Repository name: `finding_trail`.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Implemented: M1 project/membership/scope, M2 manual findings/reviewed evidence, M3 Nuclei import, and M4 developer remediation plus pentester retest with preserved history. Stack: Vue 3 + TypeScript, Go + Gin, PostgreSQL and Keycloak.
+FindingTrail is a self-hosted workspace for authorized web and API security assessments. It helps pentesters and developers manage findings from initial discovery through evidence review, remediation, retesting, and reporting in one place.
+
+FindingTrail is currently in early development. The default Docker Compose configuration is for local evaluation, not a hardened production deployment.
+
+## Features
+
+- Project-specific membership, roles, and asset scope.
+- Manual findings, reviewed and redacted evidence, and severity validation.
+- Scoped Nuclei JSONL import with preview and duplicate detection.
+- Developer remediation, pentester retest, and preserved activity history.
+- Project summaries and PDF reports with explicitly selected evidence.
+- Limited HTTP baseline assessment workflows with job history and scheduling.
+- Asset inventory, passive certificate observations, and package vulnerability advisory checks.
+
+FindingTrail is designed for systems you own or have explicit permission to assess. Automated observations require human review; they do not establish that a vulnerability is confirmed or resolved.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    User["Pentester / Developer"] --> Web["Vue 3 + TypeScript"]
+    Web --> IdP["Keycloak / OIDC"]
+    Web --> API["Go + Gin API"]
+    API --> IdP
+    API --> DB[("PostgreSQL")]
+    Worker["Assessment worker"] --> DB
+    Monitoring["Optional certificate monitoring"] --> DB
+```
+
+The application uses project-level authorization in the API; the worker and monitoring services are optional components of the local environment.
+
+| Component | Technology |
+| --- | --- |
+| Web UI | Vue 3, TypeScript, Vite |
+| Backend | Go, Gin |
+| Database | PostgreSQL |
+| Authentication | Keycloak, OpenID Connect |
+| Local environment | Docker Compose |
+| Optional monitoring | Cert Spotter, Prometheus |
+
+## Project status
+
+M1–M6 cover access and scope, manual findings, imports, remediation/retest, PDF reports, and limited assessment scheduling. Later work adds asset inventory and advisory checks. See the [product brief](docs/product-brief.md) and [changelog](CHANGELOG.md) for context.
+
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Release readiness](docs/release-readiness.md)
+- [MIT license](LICENSE)
 
 ## Run locally
 
-Requires Docker Desktop with Linux containers. This Compose stack is for local development; all published ports bind localhost.
+Requires Docker with Compose v2 and Linux containers (Docker Desktop on Windows or macOS). This Compose stack is for local development; all published ports bind localhost.
+
+Clone the repository first:
+
+```sh
+git clone https://github.com/racchhle/finding_trail.git
+cd finding_trail
+```
+
+On Linux or macOS:
+
+```sh
+[ -f .env ] || cp .env.example .env
+# Edit .env and replace placeholder passwords before the next command.
+docker compose up --build -d
+```
+
+On Windows PowerShell:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
@@ -22,7 +86,7 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U findingtrail -d postg
 docker compose up --build -d api web
 ```
 
-The provisioning script is idempotent and preserves existing roles/databases/passwords. API startup applies its schema transactionally in the application database. The local workspace has already been upgraded.
+The provisioning script is idempotent and preserves existing roles/databases/passwords. API startup applies its schema transactionally in the application database.
 
 - Application: http://localhost:5173
 - Keycloak administration: http://localhost:8080/admin/master/console/
@@ -47,7 +111,7 @@ Admin credentials in .env are for the master realm's administration console. Cre
 6. Record a validation decision and observed impact. High/Critical require evidence and severity reason. A catalogue deviation or manual/context-specific rating requires a reason. False positive requires a note.
 7. The assigned developer can view validated findings and their reviewed evidence. Other project members do not automatically gain access to these findings. Drafts remain visible to pentesters only.
 
-M5 PDF reporting remains upcoming. Validated core fields and reviewed evidence remain read-only; M4 appends separate remediation/retest activity. Draft findings can be edited and evidence added. Project/member/asset deletion is not provided in this increment.
+M5 PDF reporting is described below. Validated core fields and reviewed evidence remain read-only; M4 appends separate remediation/retest activity. Draft findings can be edited and evidence added. Project/member/asset deletion is not provided in this increment.
 
 ## Navicat
 
@@ -136,6 +200,10 @@ Edit `infra/certspotter/watchlist` to choose domains. The initial entry is SSLMa
 The inventory service reads saved certificate records every minute, including discoveries made while the service was offline. Concrete DNS names appear with source **Cert Spotter** in projects and environments with a matching scope domain. A wildcard alone does not identify a concrete host. During a domain scan, the worker queries crt.sh first. If that lookup fails, it uses Subfinder with crt.sh excluded. A successful empty response completes the lookup. The scan detail records the outcome and discovered hosts appear in the inventory.
 
 Open [Prometheus](http://localhost:9090) and query `certspotter_log_max_sth_size - certspotter_log_download_position` for the download backlog per log. Metrics refresh every minute. To pause the monitor and retain its progress, run `docker compose stop certspotter certspotter-metrics certspotter-exporter certspotter-inventory prometheus`.
+
+## License and third-party materials
+
+Original FindingTrail code is licensed under the [MIT License](LICENSE). Third-party dependencies and bundled materials retain their respective licenses. In particular, the bundled Bugcrowd VRT catalogue remains under its [Apache 2.0 license](api/internal/workspace/VRT-LICENSE).
 
 ## Sources
 

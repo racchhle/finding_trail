@@ -9,18 +9,18 @@ const emit = defineEmits<{changed:[]}>()
 const api = useAPI()
 const path = `/projects/${projectId}/findings/${finding.id}`
 const capabilities = computed(() => workflowCapabilities(pentester,finding.status))
-const pending = shallowRef(false)
+const pendingAction = shallowRef('')
 const assignmentPending = shallowRef(false)
-const blocked = computed(() => pending.value || assignmentPending.value || loading)
+const blocked = computed(() => Boolean(pendingAction.value) || assignmentPending.value || loading)
 const error = shallowRef('')
 const criteria = reactive({criteria:finding.retestCriteria})
 const fix = reactive({note:'',reference:''})
 const request = reactive({note:'',criteriaAccepted:false})
 const result = reactive({outcome:'failed',note:''})
 async function act(suffix:string,payload:Record<string,unknown>,method='POST') {
- pending.value = true; error.value = ''
+ pendingAction.value = suffix; error.value = ''
  try { await api.json(path+suffix,{...body({...payload,expectedVersion:finding.workflowVersion}),method}); emit('changed') }
- catch(e) { error.value = errorMessage(e) } finally { pending.value = false }
+ catch(e) { error.value = errorMessage(e) } finally { pendingAction.value = '' }
 }
 </script>
 
@@ -28,7 +28,7 @@ async function act(suffix:string,payload:Record<string,unknown>,method='POST') {
  <section class="surface"><div class="section-heading"><h2>Perbaikan dan retest</h2><span class="badge">{{ statusLabels[finding.status] }}</span></div><p v-if="finding.status === 'closed'" class="success" role="status">Temuan ditutup setelah retest lulus<span v-if="finding.closedAt"> pada {{ new Date(finding.closedAt).toLocaleString('id-ID') }}</span>.</p><p v-else-if="finding.status === 'ready_for_retest'" class="muted">Permintaan retest sedang menunggu pemeriksaan pentester.</p><h3>Kriteria retest</h3><p class="content-text">{{ finding.retestCriteria || 'Pentester belum menetapkan kriteria retest.' }}</p><p class="hint">Setiap permintaan dan hasil retest menyimpan salinan kriterianya. Hasil gagal kembali ke Dalam Perbaikan; hasil lulus menutup temuan.</p><p v-if="error" class="error" role="alert">{{ error }}</p><button v-if="error" class="button secondary" :disabled="blocked" @click="emit('changed')">Muat ulang detail</button></section>
  <div v-if="capabilities.assign || capabilities.criteria" class="two-columns">
   <AssignmentPanel v-if="capabilities.assign" :project-id="projectId" :finding="finding" :disabled="blocked" @busy="assignmentPending = $event" @changed="emit('changed')" />
-  <form v-if="capabilities.criteria" class="surface form-stack" @submit.prevent="act('/retest-criteria',criteria,'PUT')"><h2>Tetapkan kriteria retest</h2><label>Kriteria keberhasilan<textarea v-model="criteria.criteria" required maxlength="8000" rows="6" :disabled="blocked" placeholder="Langkah yang akan diuji ulang dan hasil yang harus teramati agar perbaikan dinyatakan lulus." /></label><p class="hint">Developer harus membaca dan menyetujui kriteria ini saat meminta retest.</p><button class="button primary" :disabled="blocked || !criteria.criteria.trim() || criteria.criteria.trim() === finding.retestCriteria">Simpan kriteria</button></form>
+  <form v-if="capabilities.criteria" class="surface form-stack" @submit.prevent="act('/retest-criteria',criteria,'PUT')"><h2>Tetapkan kriteria retest</h2><label>Kriteria keberhasilan<textarea v-model="criteria.criteria" required maxlength="8000" rows="6" :disabled="blocked" placeholder="Langkah yang akan diuji ulang dan hasil yang harus teramati agar perbaikan dinyatakan lulus." /></label><p class="hint">Developer harus membaca dan menyetujui kriteria ini saat meminta retest.</p><button class="button primary" :aria-busy="pendingAction === '/retest-criteria'" :disabled="blocked || !criteria.criteria.trim() || criteria.criteria.trim() === finding.retestCriteria">Simpan kriteria</button></form>
  </div>
  <div v-if="capabilities.remediate || capabilities.request" class="two-columns">
   <form v-if="capabilities.remediate" class="surface form-stack" @submit.prevent="act('/remediations',fix)"><h2>Catat perbaikan</h2><p class="hint">Catatan pertama memulai status Dalam Perbaikan. Setelah retest gagal atau penugasan berubah, simpan catatan perbaikan baru sebelum meminta retest lagi.</p><label>Perubahan yang dilakukan<textarea v-model="fix.note" required maxlength="16000" rows="6" :disabled="blocked" /></label><label>Referensi commit, PR, atau build<input v-model="fix.reference" maxlength="2000" :disabled="blocked" placeholder="PR #42 / build staging 2026-11-11" /></label><button class="button primary" :disabled="blocked">Simpan catatan perbaikan</button></form>

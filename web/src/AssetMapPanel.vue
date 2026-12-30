@@ -169,9 +169,9 @@ onMounted(loadAssets)
 
 <template>
   <section class="map-workspace" aria-labelledby="asset-map-title">
-    <div class="map-heading">
-      <h2 id="asset-map-title">Asset Map</h2>
-      <button v-if="asset" class="button secondary" :disabled="loading || saving" @click="revision++">Perbarui</button>
+    <div class="map-page-heading">
+      <div><h2 id="asset-map-title" class="map-page-title">Asset Map</h2><p class="muted">Telusuri relasi aset, layanan, dan temuan.</p></div>
+      <button v-if="asset" class="button secondary" :aria-busy="loading" :disabled="loading || saving" @click="revision++">Perbarui</button>
     </div>
     <p v-if="assetError" class="error" role="alert">{{ assetError }}</p>
     <button v-if="assetError && !choices.length" class="button secondary" @click="loadAssets">Coba lagi</button>
@@ -188,15 +188,6 @@ onMounted(loadAssets)
     </div>
 
     <template v-if="asset">
-      <section v-if="asset.kind === 'domain' || asset.kind === 'subdomain'" class="map-panel">
-        <div class="map-heading"><h3>Pohon subdomain</h3>
-          <button class="button secondary" :disabled="syncBusy" @click="fetchSubdomains">{{ syncBusy ? 'Mengambil subdomain…' : 'Ambil subdomain dari crt.sh' }}</button>
-        </div>
-        <p v-if="syncNote" role="status">{{ syncNote }}</p>
-        <p v-if="syncError" role="alert" class="error">{{ syncError }}</p>
-        <strong>{{ asset.value }}</strong>
-        <SubdomainChildren :key="asset.id + '/' + revision" :path="base + '/' + asset.id + '/subdomains'" :parent="asset.value" />
-      </section>
       <p v-if="mapError" class="error" role="alert">{{ mapError }}</p>
       <p v-if="loading" role="status">Memuat peta aset…</p>
       <div v-else-if="!mapError" class="map-layout">
@@ -216,7 +207,7 @@ onMounted(loadAssets)
             <div><dt>Observasi layanan</dt><dd>{{ serviceCount }}</dd></div>
             <div><dt>Temuan</dt><dd>{{ findings.length }}</dd></div>
           </dl>
-          <div v-if="view === 'graph'" class="map-canvas">
+          <div v-if="view === 'graph'" class="map-canvas" tabindex="0" role="region" aria-label="Topologi aset">
             <button class="map-node map-root" :aria-pressed="!selection" @click="selection = null">
               <small>Aset Scope · {{ asset.kind }}</small>
               <strong>{{ asset.value }}</strong>
@@ -303,6 +294,17 @@ onMounted(loadAssets)
         </section>
       </div>
 
+      <div class="map-tools">
+      <details v-if="asset.kind === 'domain' || asset.kind === 'subdomain'" class="map-panel">
+        <summary>Pohon subdomain</summary>
+        <div class="map-tool-body">
+          <button class="button secondary" :disabled="syncBusy" @click="fetchSubdomains">{{ syncBusy ? 'Mengambil subdomain…' : 'Ambil subdomain dari crt.sh' }}</button>
+        <p v-if="syncNote" role="status">{{ syncNote }}</p>
+        <p v-if="syncError" role="alert" class="error">{{ syncError }}</p>
+        <strong>{{ asset.value }}</strong>
+        <SubdomainChildren :key="asset.id + '/' + revision" :path="base + '/' + asset.id + '/subdomains'" :parent="asset.value" />
+        </div>
+      </details>
       <details v-if="asset.kind === 'domain' || asset.kind === 'subdomain'" class="map-panel map-import">
         <summary>Impor relasi DNS</summary>
         <form class="form-stack" @submit.prevent="importIPs">
@@ -315,23 +317,24 @@ onMounted(loadAssets)
           <div><button class="button secondary" :disabled="saving">Simpan relasi</button></div>
         </form>
       </details>
+      </div>
     </template>
   </section>
 </template>
 
 <style scoped>
 .map-workspace {
-  --panel: #172324;
-  --canvas: #101b1d;
-  --border: #34494a;
-  --muted: #a4babb;
-  --accent: #9ce4c6;
-  --line: #5b7c7a;
+  --panel: #171719;
+  --canvas: #080809;
+  --border: #343438;
+  --muted: #adadb5;
+  --accent: #f2f2f4;
+  --line: #77777f;
   padding: clamp(12px, 3vw, 26px);
-  color: #e6f4f0;
-  background: #121e20;
+  color: #eeeef0;
+  background: #101012;
   color-scheme: dark;
-  border: 1px solid #253739;
+  border: 1px solid #343438;
   border-radius: 14px;
   overflow-wrap: anywhere;
 }
@@ -352,11 +355,11 @@ onMounted(loadAssets)
 }
 .map-workspace .primary {
   background: var(--accent);
-  color: #122922;
+  color: #121214;
   border-color: var(--accent);
 }
 .map-workspace :is(button, select, textarea, summary):focus-visible {
-  outline-color: #f4bc86;
+  outline-color: #dadade;
 }
 .map-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(13rem, 3fr); gap: .75rem; }
 .map-panel { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
@@ -364,7 +367,7 @@ onMounted(loadAssets)
 .map-toolbar h3, .map-inspector h3 { margin: 0; }
 .map-views { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 8px; }
 .map-views .button { background: transparent; border-color: transparent; padding: .45rem .65rem; }
-.map-views [aria-pressed="true"] { background: #2a4341; color: #c0f7df; }
+.map-views [aria-pressed="true"] { background: #303036; color: #f4f4f5; }
 .map-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-block: 1px solid var(--border); }
 .map-metrics > div { padding: .65rem 1rem; }
 .map-metrics > div + div { border-inline-start: 1px solid var(--border); }
@@ -377,7 +380,7 @@ onMounted(loadAssets)
   align-content: start;
   min-height: 18rem;
   padding: 1.25rem;
-  background: radial-gradient(circle, #344a4b 1px, transparent 1px) 0 0 / 18px 18px, var(--canvas);
+  background: radial-gradient(circle, #333338 1px, transparent 1px) 0 0 / 18px 18px, var(--canvas);
   border-radius: 0 0 10px 10px;
 }
 .map-canvas > p { margin: .5rem 0 .5rem 1rem; }
@@ -390,7 +393,7 @@ onMounted(loadAssets)
   padding: .55rem .65rem;
   text-align: left;
   color: inherit;
-  background: #1c2e30;
+  background: #202023;
   border: 1px solid var(--border);
   border-radius: 7px;
   font: inherit;
@@ -400,7 +403,7 @@ onMounted(loadAssets)
 }
 .map-node small { color: var(--node-accent); font-size: .73rem; }
 .map-node:hover, .map-node[aria-pressed="true"] { border-color: var(--node-accent); }
-.map-node[aria-pressed="true"] { background: #24413d; }
+.map-node[aria-pressed="true"] { background: #303035; }
 .map-root, .map-service { --node-accent: var(--accent); }
 .map-root { margin-top: 0; }
 .map-finding { --node-accent: #f5bd90; }
@@ -434,7 +437,7 @@ onMounted(loadAssets)
 .map-list p { margin: 0; padding: 1rem; }
 .map-list li + li { border-top: 1px solid var(--border); }
 .map-list .map-node { border: 1px solid transparent; border-radius: 0; background: transparent; padding: .65rem 1rem; }
-.map-list .map-node:is(:hover, [aria-pressed="true"]) { border-color: var(--node-accent); background: #213735; }
+.map-list .map-node:is(:hover, [aria-pressed="true"]) { border-color: var(--node-accent); background: #252528; }
 .map-pagination { border-top: 1px solid var(--border); }
 .map-detail-name { margin: .65rem 0; color: var(--accent); font-weight: 650; }
 .map-properties { margin: 0; }
@@ -454,4 +457,44 @@ onMounted(loadAssets)
   .map-canvas > .map-tree > li:only-child::before { height: calc(.55rem + 1rem); }
   .map-metrics > div { padding-inline: .5rem; }
 }
+.map-workspace { padding: 0; border: 0; background: transparent; }
+.map-page-title { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+.map-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+.map-page-heading p { margin: .3rem 0 0; }
+.map-controls { padding: .85rem 1rem; border: 1px solid var(--border); border-radius: 12px; background: #121215; }
+.map-controls .button, .map-page-heading .button { padding: .65rem .85rem; }
+.map-layout { grid-template-columns: minmax(0, 2.4fr) minmax(15rem, 1fr); gap: 1rem; }
+.map-panel { background: #111114; border-radius: 12px; }
+.map-toolbar { padding: 1rem; }
+.map-toolbar .hint { margin-top: .25rem; }
+.map-metrics { border-top: 0; background: #0d0d10; }
+.map-metrics > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: .15rem; }
+.map-metrics dd { margin: 0; font-size: 1.3rem; }
+.map-canvas {
+  max-height: 35rem;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: radial-gradient(circle, #373740 1px, transparent 1px) 0 0 / 20px 20px, var(--canvas);
+}
+.map-node { border-radius: 9px; background: #16161b; }
+.map-node:hover { background: #1e1e25; }
+.map-node[aria-pressed="true"] { background: #24242c; box-shadow: inset 2px 0 var(--node-accent); }
+.map-root { --node-accent: #d8caff; background: #201c2a; }
+.map-service { --node-accent: #a2d8be; }
+.map-list { max-height: 35rem; overflow: auto; scrollbar-width: thin; }
+.map-inspector { position: sticky; top: 1rem; max-height: 37rem; overflow: auto; scrollbar-width: thin; }
+.map-detail-name { padding: .7rem .8rem; background: #1c1c24; border-radius: 7px; }
+.map-inspector .record-list li { gap: .45rem; }
+.map-tools { display: grid; gap: .65rem; margin-top: 1rem; }
+.map-tools details { margin: 0; }
+.map-tools summary { padding: .85rem 1rem; cursor: pointer; font-weight: 650; }
+.map-tools details[open] > summary { border-bottom: 1px solid var(--border); }
+.map-tool-body { padding: .85rem 1rem 1rem; }
+.map-tool-body > strong { display: block; margin-top: .75rem; }
+.map-import form { padding-top: .85rem; }
+@media (max-width: 1050px) {
+  .map-layout { grid-template-columns: minmax(0, 1fr); }
+  .map-inspector { position: static; }
+}
+
 </style>

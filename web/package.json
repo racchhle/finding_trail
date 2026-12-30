@@ -3,7 +3,35 @@
  "version": "0.1.0",
  "private": true,
  "type": "module",
- "scripts": {"test":"node --test tests/*.test.mjs", "dev":"vite --host 0.0.0.0", "build":"vue-tsc --noEmit && vite build", "typecheck":"vue-tsc --noEmit"},
- "dependencies": {"keycloak-js":"26.2.5", "vue":"^3.5.0"},
- "devDependencies": {"@vitejs/plugin-vue":"^6.0.0", "typescript":"~5.9.0", "vite":"^7.0.0", "vue-tsc":"^3.1.0"}
+ "scripts": {
+  "test": "node --test tests/*.test.mjs",
+  "dev": "nuxt dev",
+  "build": "npm run typecheck && nuxt build",
+  "typecheck": "vue-tsc --noEmit",
+  "preview": "nuxt preview"
+ },
+ "dependencies": {
+  "h3": "^1.15.11",
+  "jsqr": "1.4.0",
+  "keycloak-js": "26.2.5",
+  "nuxt": "^4.7.1",
+  "qrcode-generator": "2.0.4",
+  "vue": "^3.5.0",
+  "vue-router": "^5.7.2"
+ },
+ "devDependencies": {
+  "typescript": "~5.9.0",
+  "vue-tsc": "^3.1.0"
+ },
+ "engines": {
+  "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+ },
+ "overrides": {
+  "@mapbox/node-pre-gyp": {
+   "tar": "^8.1.9"
+  },
+  "readdir-glob": {
+   "minimatch": "^11.0.13"
+  }
+ }
 }

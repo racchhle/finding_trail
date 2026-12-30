@@ -30,12 +30,12 @@ onMounted(() => load())
   <form v-if="showCreate" class="surface form-stack" @submit.prevent="create"><h2>Project baru</h2><label>Nama project<input v-model="form.name" required maxlength="120" placeholder="go_mini_commerce" /></label><label>Deskripsi<textarea v-model="form.description" maxlength="4000" placeholder="Tujuan dan batas pengujian" /></label><button class="button primary" :disabled="busy">Simpan project</button></form>
   <p v-if="busy" role="status">Memuat project...</p>
   <div class="project-grid"><button v-for="project in projects" :key="project.id" class="project-card" @click="selected = project.id"><span class="badge">{{ project.role }}</span><h2>{{ project.name }}</h2><p>{{ project.description || 'Belum ada deskripsi.' }}</p><span class="muted">Buka workspace →</span></button></div>
-  <div v-if="!busy && !projects.length" class="surface empty"><h2>Belum ada project</h2><p>Buat project pertama, atau minta pentester menambahkan ID anggotamu ke project yang ada.</p></div>
+  <div v-if="!busy && !projects.length" class="surface empty"><h2>Belum ada project</h2><p>Buat project pertama, atau tunjukkan QR anggota dari menu akun kepada pentester untuk bergabung.</p></div>
   <button v-if="hasMore" class="button secondary" :disabled="busy" @click="load(true)">Muat project lainnya</button>
  </template>
  <template v-else><button class="back-link" @click="selected = ''; load()">← Semua project</button><ProjectView :key="selected" :project-id="selected" /></template>
 </template>
 
 <style scoped>
-.project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px;margin:24px 0}.project-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;text-align:left;padding:28px;cursor:pointer;color:inherit;font:inherit}.project-card:hover{border-color:var(--green)}.project-card p{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.project-card h2{overflow-wrap:anywhere}
+.project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px;margin:24px 0}.project-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;text-align:left;padding:28px;cursor:pointer;color:inherit;font:inherit}.project-card:hover{border-color:var(--action)}.project-card p{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.project-card h2{overflow-wrap:anywhere}
 </style>

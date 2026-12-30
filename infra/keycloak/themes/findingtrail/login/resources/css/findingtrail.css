@@ -1,12 +1,12 @@
 :root {
-  --ft-green: #9ce4c6;
-  --ft-ink: #e7f0ed;
-  --ft-muted: #a9bdba;
-  --ft-border: #35484a;
+  --ft-accent: #d8e5f6;
+  --ft-ink: #eeeef0;
+  --ft-muted: #adadb5;
+  --ft-border: #363943;
 }
 .login-pf body {
   color-scheme: dark;
-  background: #10191c;
+  background: radial-gradient(ellipse at 50% 4%, #182232, #090a0e 55%, #000); min-height: 100vh;
   color: var(--ft-ink);
   font-family: Inter, "Segoe UI", sans-serif;
 }
@@ -35,19 +35,19 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  background: var(--ft-green);
-  color: #10241d;
+  background: var(--ft-accent);
+  color: #121214;
   border-radius: 10px;
   font-size: 23px;
 }
 .card-pf {
-  background: #192629;
+  background: #121318;
   max-width: 480px;
   padding: 36px 40px 24px;
   border: 1px solid var(--ft-border);
-  border-top: 4px solid var(--ft-green);
-  border-radius: 16px;
-  box-shadow: 0 16px 48px #15382a0a;
+  
+  border-radius: 20px;
+  box-shadow: 0 24px 72px #0008;
 }
 .login-pf-header {
   margin-bottom: 28px;
@@ -71,9 +71,9 @@
 .form-control,
 .pf-c-form-control {
   height: 48px;
-  background: #111d20;
+  background: #0b0d12;
   color: var(--ft-ink);
-  border: 1px solid #546b6b;
+  border: 1px solid #626269;
   border-radius: 8px;
   box-shadow: none;
   font-size: 16px;
@@ -81,28 +81,35 @@
 }
 .form-control:focus,
 .pf-c-form-control:focus {
-  border-color: var(--ft-green);
-  box-shadow: 0 0 0 1px var(--ft-green);
+  border-color: var(--ft-accent);
+  box-shadow: 0 0 0 1px var(--ft-accent);
+}
+#kc-form-login .pf-c-form-control,
+#kc-form-login .pf-c-input-group > .pf-c-button {
+  height: 48px;
+}
+#kc-form-login .pf-c-input-group {
+  background: transparent;
 }
 .pf-c-input-group {
   gap: 8px;
 }
 .pf-c-input-group .pf-c-button {
-  border: 1px solid #546b6b;
+  border: 1px solid #626269;
   border-radius: 8px;
-  color: var(--ft-green);
-  background: #111d20;
+  color: var(--ft-accent);
+  background: #0b0d12;
   min-width: 48px;
 }
 #kc-login,
 .pf-c-button.pf-m-primary,
 .btn-primary {
   min-height: 48px;
-  border: 1px solid var(--ft-green);
+  border: 1px solid var(--ft-accent);
   border-radius: 8px;
-  background: var(--ft-green);
+  background: var(--ft-accent);
   background-image: none;
-  color: #10241d;
+  color: #121214;
   box-shadow: none;
   font-size: 16px;
   font-weight: 650;
@@ -110,18 +117,18 @@
 }
 #kc-login:hover,
 .pf-c-button.pf-m-primary:hover {
-  background: #b9f3da;
+  background: #ffffff;
 }
 a {
-  color: var(--ft-green);
+  color: var(--ft-accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 a:hover {
-  color: #b9f3da;
+  color: #ffffff;
 }
 :where(a, button, input, select):focus-visible {
-  outline: 3px solid #ffca8d;
+  outline: 3px solid #dadade;
   outline-offset: 3px;
 }
 #kc-form-options,
@@ -130,7 +137,7 @@ a:hover {
   font-size: 14px;
 }
 #kc-info-wrapper {
-  background: #223934;
+  background: #202023;
   border-radius: 8px;
   padding: 16px;
 }
@@ -152,7 +159,7 @@ a:hover {
 }
 .ft-footer strong {
   display: block;
-  color: var(--ft-green);
+  color: var(--ft-accent);
   font-weight: 600;
   margin-bottom: 4px;
 }

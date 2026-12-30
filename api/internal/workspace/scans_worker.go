@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func validateScanSnapshot(ctx context.Context, tx pgx.Tx, project, actor string, targets []ScanTarget) error {
+func validateScanSnapshot(ctx context.Context, tx pgx.Tx, project, actor, profile string, targets []ScanTarget) error {
 	var id, role string
 	if err := tx.QueryRow(ctx, "SELECT id::text FROM projects WHERE id=$1 FOR UPDATE", project).Scan(&id); err != nil {
 		return errors.New("Project scan tidak tersedia")
@@ -28,7 +28,11 @@ func validateScanSnapshot(ctx context.Context, tx pgx.Tx, project, actor string,
 			seen[target.Asset.ID] = true
 		}
 	}
-	current, err := loadScanTargets(ctx, tx, project, scanInput{AssetIDs: assets, ProfileID: scanProfile})
+	parameters := []string(nil)
+	if len(targets) > 0 {
+		parameters = targets[0].Parameters
+	}
+	current, err := loadScanTargets(ctx, tx, project, scanInput{AssetIDs: assets, ProfileID: profile, Parameters: parameters})
 	if err != nil {
 		return errors.New("Scope scan tidak lagi tersedia")
 	}
@@ -93,7 +97,7 @@ func (s *Server) enqueueSchedule(ctx context.Context, now time.Time, id, project
 	if err = json.Unmarshal(raw, &targets); err != nil {
 		return err
 	}
-	if policyErr := validateScanSnapshot(ctx, tx, project, actor, targets); policyErr != nil {
+	if policyErr := validateScanSnapshot(ctx, tx, project, actor, scanProfile, targets); policyErr != nil {
 		_, err = tx.Exec(ctx, "UPDATE scan_schedules SET enabled=false,reason=$2,version=version+1 WHERE id=$1", id, policyErr.Error())
 	} else {
 		room, e := scanQueueRoom(ctx, tx, project)
@@ -123,8 +127,8 @@ func (s *Server) enqueueSchedule(ctx context.Context, now time.Time, id, project
 }
 
 type scanWork struct {
-	ID, Project, Actor string
-	Targets            []ScanTarget
+	ID, Project, Actor, Profile string
+	Targets                     []ScanTarget
 }
 
 func (s *Server) claimScan(ctx context.Context, ownerPID uint32) (*scanWork, error) {
@@ -135,7 +139,7 @@ func (s *Server) claimScan(ctx context.Context, ownerPID uint32) (*scanWork, err
 	defer tx.Rollback(ctx)
 	work := &scanWork{}
 	var raw []byte
-	err = tx.QueryRow(ctx, `SELECT id::text,project_id::text,actor,targets FROM scan_jobs WHERE status='queued' AND NOT cancel_requested ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&work.ID, &work.Project, &work.Actor, &raw)
+	err = tx.QueryRow(ctx, `SELECT id::text,project_id::text,actor,profile_id,targets FROM scan_jobs WHERE status='queued' AND NOT cancel_requested ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&work.ID, &work.Project, &work.Actor, &work.Profile, &raw)
 	if isMissing(err) {
 		return nil, nil
 	}
@@ -154,13 +158,16 @@ func (s *Server) claimScan(ctx context.Context, ownerPID uint32) (*scanWork, err
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
-	policyErr := validateScanSnapshot(ctx, tx, work.Project, work.Actor, work.Targets)
+	policyErr := validateScanSnapshot(ctx, tx, work.Project, work.Actor, work.Profile, work.Targets)
 	status, reason := "running", ""
 	if policyErr != nil {
 		status = "failed"
 		reason = policyErr.Error()
 	}
 	tag, err := tx.Exec(ctx, `UPDATE scan_jobs SET status=$2,reason=$3,started_at=now(),heartbeat_at=now(),finished_at=CASE WHEN $2='failed' THEN now() ELSE NULL END WHERE id=$1 AND status='queued' AND NOT cancel_requested AND EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND classid=0 AND objid=475130 AND objsubid=1 AND mode='ExclusiveLock' AND granted AND pid=$4)`, work.ID, status, reason, ownerPID)
+	if err == nil && status == "running" && tag.RowsAffected() > 0 {
+		_, err = tx.Exec(ctx, "INSERT INTO scan_job_events(project_id,scan_id,message) VALUES($1,$2,'Worker memulai scan')", work.Project, work.ID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +185,7 @@ func (s *Server) persistScanResult(ctx context.Context, work *scanWork, row Nucl
 		return errors.New("Penyimpanan hasil scan gagal")
 	}
 	defer tx.Rollback(ctx)
-	if err = validateScanSnapshot(ctx, tx, work.Project, work.Actor, work.Targets); err != nil {
+	if err = validateScanSnapshot(ctx, tx, work.Project, work.Actor, work.Profile, work.Targets); err != nil {
 		return err
 	}
 	var active bool
@@ -215,6 +222,7 @@ func (s *Server) executeScan(ctx context.Context, lock *pgxpool.Conn, work *scan
 	runCtx, cancel := context.WithTimeout(ctx, cfg.Timeout)
 	defer cancel()
 	state := &scanRunState{pages: &sync.Map{}}
+	state.progress = func(message string) { s.recordScanEvent(runCtx, work.ID, message) }
 	state.authorize = func(check context.Context) error {
 		bounded, cancelCheck := context.WithTimeout(check, 2*time.Second)
 		defer cancelCheck()
@@ -223,7 +231,7 @@ func (s *Server) executeScan(ctx context.Context, lock *pgxpool.Conn, work *scan
 			return errors.New("Otorisasi scan tidak dapat diperiksa")
 		}
 		defer tx.Rollback(bounded)
-		if err = validateScanSnapshot(bounded, tx, work.Project, work.Actor, work.Targets); err != nil {
+		if err = validateScanSnapshot(bounded, tx, work.Project, work.Actor, work.Profile, work.Targets); err != nil {
 			return err
 		}
 		var active bool
@@ -256,10 +264,26 @@ func (s *Server) executeScan(ctx context.Context, lock *pgxpool.Conn, work *scan
 			}
 		}
 	}()
-	log.Printf("Scan started id=%s targets=%d profile=%s", work.ID, len(work.Targets), scanProfile)
-	err := runNuclei(runCtx, work.Targets, cfg, state, func(row NucleiRow, target ScanTarget) error { return s.persistScanResult(runCtx, work, row, target) })
+	log.Printf("Scan started id=%s targets=%d profile=%s", work.ID, len(work.Targets), work.Profile)
+	var err error
+	switch work.Profile {
+	case corsMisconfigurationScanProfile:
+		state.report("Memulai pemeriksaan CORS misconfiguration tanpa autentikasi")
+		err = runCORS(runCtx, work.Targets, cfg, state, func(row NucleiRow, target ScanTarget) error { return s.persistScanResult(runCtx, work, row, target) })
+	case safeInjectionScanProfile:
+		cfg.Rate = min(cfg.Rate, 2)
+		state.report("Memulai pemeriksaan reflected XSS, eksekusi JavaScript, dan SQL injection boolean")
+		err = runSafeInjection(runCtx, work.Targets, cfg, state, func(row NucleiRow, target ScanTarget) error { return s.persistScanResult(runCtx, work, row, target) })
+	case nucleiSQLiScanProfile:
+		state.report("Memulai Nuclei SQLi: template publik, DAST, dan OAST")
+		err = runNucleiSQLi(runCtx, work.Targets, cfg, state, func(row NucleiRow, target ScanTarget) error { return s.persistScanResult(runCtx, work, row, target) })
+	default:
+		state.report("Memulai pemeriksaan baseline HTTP")
+		err = runNuclei(runCtx, work.Targets, cfg, state, func(row NucleiRow, target ScanTarget) error { return s.persistScanResult(runCtx, work, row, target) })
+	}
+	state.report("Pemeriksaan utama selesai")
 	inventoryNote := ""
-	if runCtx.Err() == nil && state.authorize(runCtx) == nil {
+	if state.requestSlots.Load() < scanRequestLimit && runCtx.Err() == nil && state.authorize(runCtx) == nil {
 		inventoryNote = s.enrichScanInventory(runCtx, work, state)
 	}
 	close(done)
@@ -296,10 +320,16 @@ func (s *Server) executeScan(ctx context.Context, lock *pgxpool.Conn, work *scan
 		observations = append(observations, observation{key.(observedService), value.(time.Time), details, checked})
 		return true
 	})
+	pages := []zapPage{}
+	state.zapPages.Range(func(_, value any) bool {
+		pages = append(pages, value.(zapPage))
+		return true
+	})
 	_, updateErr := s.DB.Exec(finish, `WITH finished AS (
 		UPDATE scan_jobs SET status=CASE WHEN cancel_requested THEN 'cancelled' ELSE $2 END,
 			reason=CASE WHEN cancel_requested THEN 'Dibatalkan oleh pentester' ELSE $3 END,
-			requests=$4,inventory_note=$6,heartbeat_at=now(),finished_at=now()
+			requests=$4,inventory_note=$6,
+		zap_pages=CASE WHEN NOT cancel_requested AND $2='completed' AND jsonb_array_length($7::jsonb)>0 THEN $7::jsonb ELSE NULL END,heartbeat_at=now(),finished_at=now()
 		WHERE id=$1 AND status='running'
 		RETURNING id,project_id,status
 	), samples AS (
@@ -317,9 +347,11 @@ func (s *Server) executeScan(ctx context.Context, lock *pgxpool.Conn, work *scan
 	SELECT project_id,asset_id,ip,origin,id,observed_at,details FROM samples
 	ON CONFLICT(project_id,asset_id,ip,origin) DO UPDATE
 		SET scan_id=EXCLUDED.scan_id,observed_at=EXCLUDED.observed_at,service_details=EXCLUDED.service_details
-		WHERE asset_observations.observed_at <= EXCLUDED.observed_at`, work.ID, status, reason, state.requests.Load(), observations, inventoryNote)
+		WHERE asset_observations.observed_at <= EXCLUDED.observed_at`, work.ID, status, reason, state.requests.Load(), observations, inventoryNote, pages)
 	if updateErr != nil {
 		log.Print("Scan final status persistence failed")
+	} else {
+		s.recordScanEvent(finish, work.ID, "Proses scan berakhir; status akhir tersedia pada ringkasan")
 	}
 	log.Printf("Scan finished id=%s status=%s requests=%d", work.ID, status, state.requests.Load())
 }

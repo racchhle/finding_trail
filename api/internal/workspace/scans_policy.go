@@ -6,16 +6,43 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const scanProfile = "http-baseline-v1"
+const safeInjectionScanProfile = "web-safe-injection-v1"
+const nucleiSQLiScanProfile = "nuclei-sqli-v1"
+const corsMisconfigurationScanProfile = "cors-misconfiguration-v1"
+
+var safeInjectionParameterName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,19}$`)
 
 type ScanTarget struct {
-	Asset ScopeAsset `json:"asset"`
-	URL   string     `json:"url"`
+	Asset          ScopeAsset `json:"asset"`
+	URL            string     `json:"url"`
+	Parameters     []string   `json:"parameters,omitempty"`
+	NucleiSQLiMode string     `json:"-"`
+	CORSMode       bool       `json:"-"`
+}
+
+func safeInjectionParameters(input []string) ([]string, error) {
+	blocked := map[string]bool{"auth": true, "callback": true, "cookie": true, "file": true, "host": true, "include": true, "key": true, "next": true, "password": true, "path": true, "redirect": true, "secret": true, "session": true, "target": true, "token": true, "uri": true, "url": true}
+	if len(input) < 1 || len(input) > 3 {
+		return nil, errors.New("Pilih 1 sampai 3 parameter GET untuk pengujian injeksi aman")
+	}
+	out := make([]string, len(input))
+	seen := map[string]bool{}
+	for i, value := range input {
+		value = strings.ToLower(strings.TrimSpace(value))
+		if !safeInjectionParameterName.MatchString(value) || blocked[value] || seen[value] {
+			return nil, errors.New("Parameter injeksi aman tidak valid atau berpotensi sensitif")
+		}
+		seen[value] = true
+		out[i] = value
+	}
+	return out, nil
 }
 
 func scanTargets(assets []ScopeAsset) ([]ScanTarget, error) {
@@ -94,6 +121,15 @@ func scanIPAllowed(ip netip.Addr, allow []netip.Prefix) bool {
 	if !protected {
 		return true
 	}
+	for _, p := range allow {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+func scanIPListed(ip netip.Addr, allow []netip.Prefix) bool {
+	ip = ip.Unmap()
 	for _, p := range allow {
 		if p.Contains(ip) {
 			return true

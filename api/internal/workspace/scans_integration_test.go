@@ -46,6 +46,31 @@ func TestScanAPIAccessQueueAndSchedules(t *testing.T) {
 		call(t, r, outsider, "POST", base+path, input, 404)
 	}
 	call(t, r, alice, "POST", base+"/scans", map[string]any{"assetIds": []string{asset}, "profileId": "arbitrary"}, 400)
+	activeInput := map[string]any{"assetIds": []string{asset}, "profileId": safeInjectionScanProfile, "parameters": []string{"q"}}
+	call(t, r, alice, "POST", base+"/scans", map[string]any{"assetIds": []string{asset}, "profileId": safeInjectionScanProfile}, 400)
+	call(t, r, alice, "POST", base+"/scans", map[string]any{"assetIds": []string{asset}, "profileId": safeInjectionScanProfile, "parameters": []string{"token"}}, 400)
+	call(t, r, alice, "POST", base+"/scan-schedules", activeInput, 400)
+	activeID := call(t, r, alice, "POST", base+"/scans", activeInput, 202)["id"].(string)
+	activeJob := call(t, r, alice, "GET", base+"/scans/"+activeID, nil, 200)["job"].(map[string]any)
+	activeTargets := activeJob["targets"].([]any)
+	if activeJob["profileId"] != safeInjectionScanProfile || activeTargets[0].(map[string]any)["parameters"].([]any)[0] != "q" {
+		t.Fatalf("safe injection profile not persisted: %#v", activeJob)
+	}
+	activeDetail := call(t, r, alice, "GET", base+"/scans/"+activeID, nil, 200)
+	events := activeDetail["events"].([]any)
+	if len(events) != 1 || events[0].(map[string]any)["message"] != "Scan masuk antrean" {
+		t.Fatalf("initial scan event not returned: %#v", activeDetail["events"])
+	}
+	call(t, r, alice, "POST", base+"/scans/"+activeID+"/cancel", nil, 200)
+	nucleiInput := map[string]any{"assetIds": []string{asset}, "profileId": nucleiSQLiScanProfile, "parameters": []string{"id", "q"}}
+	call(t, r, alice, "POST", base+"/scan-schedules", nucleiInput, 400)
+	nucleiID := call(t, r, alice, "POST", base+"/scans", nucleiInput, 202)["id"].(string)
+	nucleiJob := call(t, r, alice, "GET", base+"/scans/"+nucleiID, nil, 200)["job"].(map[string]any)
+	nucleiTargets := nucleiJob["targets"].([]any)
+	if nucleiJob["profileId"] != nucleiSQLiScanProfile || nucleiJob["templateVersion"] != nucleiSQLiScanProfile || len(nucleiTargets[0].(map[string]any)["parameters"].([]any)) != 2 {
+		t.Fatalf("Nuclei SQLi profile not persisted: %#v", nucleiJob)
+	}
+	call(t, r, alice, "POST", base+"/scans/"+nucleiID+"/cancel", nil, 200)
 	id := call(t, r, alice, "POST", base+"/scans", input, 202)["id"].(string)
 	call(t, r, bob, "GET", base+"/scans/"+id, nil, 403)
 	call(t, r, outsider, "GET", base+"/scans/"+id, nil, 404)

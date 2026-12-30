@@ -45,6 +45,10 @@ func TestRealScanAssetMapWithoutFindings(t *testing.T) {
 			t.Fatal("claim failed", err)
 		}
 		s.executeScan(ctx, lock, work, cfg)
+		var pending bool
+		if err := s.DB.QueryRow(ctx, "SELECT jsonb_array_length(zap_pages)=1 AND zap_pages->0->'headers'->'X-Content-Type-Options'->>0='nosniff' FROM scan_jobs WHERE id=$1", id).Scan(&pending); err != nil || !pending {
+			t.Fatalf("completed scan did not enqueue the observed header: %v", err)
+		}
 		items := call(t, r, alice, "GET", base+"/assets/"+asset+"/map", nil, 200)["items"].([]any)
 		if len(items) != 1 {
 			t.Fatalf("expected one service observation without findings: %v", items)

@@ -99,6 +99,14 @@ Custom login appearance and activation for existing realms: [FindingTrail login 
 
 M6 adds manual HTTP baseline scans, live result updates, daily/weekly WIB schedules, cancellation and history. See [scan operation and limits](docs/scanning.md) and [M6 verification](docs/m6-verification.md). Start the worker with `docker compose up --build -d api web scan-worker`.
 
+## Garak report import
+
+Check the local Garak installation with `docker compose run --rm garak --version`. The Compose service runs on demand with networking disabled.
+
+In FindingTrail, open a project as a pentester and go to **Imports**. Choose **Garak report JSONL**, enter the HTTP(S) endpoint that was evaluated, and upload the `*.report.jsonl` file. Use the endpoint URL without credentials, query parameters, or a fragment, and make sure it matches an asset in the project scope. Preview the report, select the matching asset and final severity, review the results, and save them as drafts.
+
+FindingTrail uses evaluation summaries with flagged outputs. It discards raw prompts and model responses from the import and leaves severity for the pentester to set. See the [Garak report format](https://reference.garak.ai/en/latest/reporting.html).
+
 ## Accounts and first project
 
 Admin credentials in .env are for the master realm's administration console. Create application users in the **findingtrail** realm, enable them, and set a permanent password in Credentials (Temporary off). A user created in master cannot sign in to FindingTrail.

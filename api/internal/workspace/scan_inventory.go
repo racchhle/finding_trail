@@ -31,6 +31,7 @@ func inspectScanPage(ctx context.Context, page scanPage) (httpxResult, error) {
 
 func (s *Server) enrichScanInventory(ctx context.Context, work *scanWork, state *scanRunState) string {
 	var checked, failed int
+	state.report("httpx: memeriksa metadata halaman yang sudah diamati")
 	state.pages.Range(func(k, v any) bool {
 		if ctx.Err() != nil {
 			return false
@@ -57,6 +58,7 @@ func (s *Server) enrichScanInventory(ctx context.Context, work *scanWork, state 
 		return true
 	})
 	lines := []string{fmt.Sprintf("httpx: %d respons halaman diperiksa, %d gagal.", checked, failed)}
+	state.report(lines[0])
 	roots := map[[2]string]bool{}
 	for _, target := range work.Targets {
 		u, err := url.Parse(target.URL)
@@ -72,23 +74,28 @@ func (s *Server) enrichScanInventory(ctx context.Context, work *scanWork, state 
 		if ctx.Err() != nil || state.authorize(ctx) != nil {
 			break
 		}
-		_, added, status, err := s.collectCertificates(ctx, work.Project, key[0], host)
+		state.report("crt.sh: memeriksa " + host)
+		_, added, _, err := s.collectCertificates(ctx, work.Project, key[0], host)
 		if err != nil {
-			lines = append(lines, host+" · "+err.Error())
-			if status == http.StatusBadGateway && ctx.Err() == nil && state.authorize(ctx) == nil {
-				_, added, _, err = s.collectSubfinder(ctx, work.Project, key[0], host)
-				if err != nil {
-					lines = append(lines, host+" · "+err.Error())
-				} else {
-					lines = append(lines, fmt.Sprintf("Subfinder: %s · %d subdomain baru.", host, added))
-				}
-			}
-			continue
+			lines = append(lines, "crt.sh: "+host+" · "+err.Error())
+		} else {
+			lines = append(lines, fmt.Sprintf("crt.sh: %s · %d subdomain baru.", host, added))
 		}
-		lines = append(lines, fmt.Sprintf("crt.sh: %s · %d subdomain baru.", host, added))
+		state.report(lines[len(lines)-1])
+		if ctx.Err() != nil || state.authorize(ctx) != nil {
+			break
+		}
+		_, added, _, err = s.collectSubfinder(ctx, work.Project, key[0], host)
+		if err != nil {
+			lines = append(lines, "Subfinder: "+host+" · "+err.Error())
+		} else {
+			lines = append(lines, fmt.Sprintf("Subfinder: %s · %d subdomain baru.", host, added))
+		}
+		state.report(lines[len(lines)-1])
 	}
 	if len(roots) == 0 {
-		lines = append(lines, "crt.sh: tidak ada target domain.")
+		lines = append(lines, "crt.sh dan Subfinder: tidak ada target domain.")
+		state.report(lines[len(lines)-1])
 	}
 	return strings.Join(lines, "\n")
 }

@@ -43,7 +43,7 @@ type findingInput struct {
 const findingJSON = `jsonb_build_object('id',f.id,'assetId',f.asset_id,'title',f.title,'endpoint',f.endpoint,'description',f.description,'impact',f.impact,'recommendation',f.recommendation,'assignedTo',coalesce(f.assigned_to,''),'catalogId',f.catalog_id,'catalogSeverity',f.catalog_severity,'catalogVersion',f.catalog_version,'severity',f.severity,'ratingReason',f.rating_reason,'status',f.status,'workflowVersion',f.workflow_version,'retestCriteria',f.retest_criteria,'activeRetestId',coalesce(f.active_retest_id::text,''),'closedAt',f.closed_at,'source',f.source,'templateId',f.template_id,'sourceEndpoint',f.source_endpoint,'sourceSeverity',f.source_severity,'createdAt',f.created_at,'updatedAt',f.updated_at)`
 
 func (s *Server) findings(c *gin.Context) {
-	query := `SELECT ` + findingJSON + ` FROM findings f WHERE f.project_id=$1 AND ($2='pentester' OR (f.assigned_to=$3 AND f.status<>'draft'))`
+	query := `SELECT ` + findingTriageJSON + ` FROM findings f` + findingTriageJoin + ` WHERE f.project_id=$1 AND ($2='pentester' OR (f.assigned_to=$3 AND f.status<>'draft'))`
 	args := []any{c.Param("projectID"), c.GetString("role"), subject(c)}
 	if asset := c.Query("assetId"); asset != "" {
 		if !uuid.MatchString(asset) {
@@ -53,7 +53,20 @@ func (s *Server) findings(c *gin.Context) {
 		query += " AND EXISTS (SELECT 1 FROM finding_affected_assets a WHERE a.finding_id=f.id AND a.asset_id=$4)"
 		args = append(args, asset)
 	}
-	s.list(c, query+" ORDER BY f.created_at DESC,f.id", args...)
+	order := "f.created_at DESC,f.id"
+	switch c.Query("view") {
+	case "", "all":
+	case "priority":
+		query += " AND t.id IS NOT NULL"
+		order = "t.priority,t.score DESC,f.follow_up_due_at NULLS LAST,f.created_at DESC,f.id"
+	case "overdue":
+		query += " AND " + findingOverdue
+		order = "f.follow_up_due_at,t.priority,t.score DESC,f.id"
+	default:
+		fail(c, 400, "Tampilan daftar temuan tidak valid")
+		return
+	}
+	s.list(c, query+" ORDER BY "+order, args...)
 }
 func (s *Server) findingAccess(c *gin.Context) {
 	if !uuid.MatchString(c.Param("findingID")) {
@@ -61,7 +74,7 @@ func (s *Server) findingAccess(c *gin.Context) {
 		return
 	}
 	var raw []byte
-	err := s.DB.QueryRow(c.Request.Context(), `SELECT `+findingJSON+` FROM findings f WHERE f.id=$1 AND f.project_id=$2 AND ($3='pentester' OR (f.assigned_to=$4 AND f.status<>'draft'))`, c.Param("findingID"), c.Param("projectID"), c.GetString("role"), subject(c)).Scan(&raw)
+	err := s.DB.QueryRow(c.Request.Context(), `SELECT `+findingTriageJSON+` FROM findings f`+findingTriageJoin+` WHERE f.id=$1 AND f.project_id=$2 AND ($3='pentester' OR (f.assigned_to=$4 AND f.status<>'draft'))`, c.Param("findingID"), c.Param("projectID"), c.GetString("role"), subject(c)).Scan(&raw)
 	if err != nil {
 		if isMissing(err) {
 			fail(c, 404, "Temuan tidak ditemukan")
@@ -171,14 +184,15 @@ func (s *Server) validateFinding(c *gin.Context) {
 		fail(c, 400, "Keputusan validasi dan alasan wajib diisi")
 		return
 	}
-	tx, err := s.DB.Begin(c.Request.Context())
-	if err != nil {
-		dbFail(c, err)
+	tx, ok := s.lockPentesterProject(c)
+	if !ok {
 		return
 	}
-	defer tx.Rollback(c.Request.Context())
+	ctx := c.Request.Context()
+	defer tx.Rollback(ctx)
 	var raw []byte
-	if err = tx.QueryRow(c.Request.Context(), `SELECT `+findingJSON+` FROM findings f WHERE id=$1 AND project_id=$2 FOR UPDATE`, c.Param("findingID"), c.Param("projectID")).Scan(&raw); err != nil {
+	err := tx.QueryRow(ctx, `SELECT `+findingJSON+` FROM findings f WHERE id=$1 AND project_id=$2 FOR UPDATE`, c.Param("findingID"), c.Param("projectID")).Scan(&raw)
+	if err != nil {
 		dbFail(c, err)
 		return
 	}
@@ -191,11 +205,26 @@ func (s *Server) validateFinding(c *gin.Context) {
 		fail(c, 409, "Temuan sudah divalidasi")
 		return
 	}
+	autoAssigned := false
 	if input.Decision == "confirmed" {
-		if strings.TrimSpace(f.Description) == "" || strings.TrimSpace(f.Impact) == "" || strings.TrimSpace(f.Recommendation) == "" || f.AssignedTo == "" {
-			fail(c, 400, "Lengkapi kondisi, dampak, rekomendasi, dan developer penanggung jawab")
+		if strings.TrimSpace(f.Description) == "" || strings.TrimSpace(f.Impact) == "" || strings.TrimSpace(f.Recommendation) == "" {
+			fail(c, 400, "Lengkapi kondisi, dampak, dan rekomendasi")
 			return
 		}
+		var assignee string
+		err = tx.QueryRow(ctx, `SELECT coalesce(m.subject,'') FROM assets a LEFT JOIN members m
+			ON m.project_id=a.project_id AND m.subject=coalesce(nullif($3,''),a.triage_owner) AND m.role='developer'
+			WHERE a.project_id=$1 AND a.id=$2`, c.Param("projectID"), f.AssetID, f.AssignedTo).Scan(&assignee)
+		if err != nil {
+			dbFail(c, err)
+			return
+		}
+		if assignee == "" {
+			fail(c, 400, "Pilih developer penanggung jawab di draf atau atur penanggung jawab pada scope aset")
+			return
+		}
+		autoAssigned = f.AssignedTo == ""
+		f.AssignedTo = assignee
 		if (f.CatalogID == "" || f.CatalogSeverity == "" || f.CatalogSeverity != f.Severity || f.Severity == "high" || f.Severity == "critical") && strings.TrimSpace(f.RatingReason) == "" {
 			fail(c, 400, "Alasan severity wajib untuk rating manual, penyimpangan katalog, dan High/Critical")
 			return
@@ -212,12 +241,20 @@ func (s *Server) validateFinding(c *gin.Context) {
 			}
 		}
 	}
-	_, err = tx.Exec(c.Request.Context(), "INSERT INTO validations(finding_id,decision,note,actor) VALUES($1,$2,$3,$4)", f.ID, input.Decision, Redact(input.Note), subject(c))
+	_, err = tx.Exec(ctx, "INSERT INTO validations(finding_id,decision,note,actor) VALUES($1,$2,$3,$4)", f.ID, input.Decision, Redact(input.Note), subject(c))
 	if err == nil {
-		_, err = tx.Exec(c.Request.Context(), "UPDATE findings SET status=$1,workflow_version=workflow_version+1,updated_at=now() WHERE id=$2", input.Decision, f.ID)
+		_, err = tx.Exec(ctx, `UPDATE findings f SET status=$1,assigned_to=NULLIF($3,''),workflow_version=workflow_version+1,updated_at=now(),
+			follow_up_due_at=CASE WHEN $1='confirmed' THEN now()+make_interval(hours => finding_follow_up_hours(
+				(SELECT priority FROM risk_findings WHERE id=f.id AND project_id=f.project_id))) END WHERE f.id=$2`,
+			input.Decision, f.ID, f.AssignedTo)
+	}
+	if err == nil && autoAssigned {
+		_, err = tx.Exec(ctx, `INSERT INTO finding_events(finding_id,kind,actor,from_status,to_status,note,assignee)
+			VALUES($1,'assignment',$2,'confirmed','confirmed','Ditugaskan otomatis kepada penanggung jawab aset.',$3)`,
+			f.ID, subject(c), f.AssignedTo)
 	}
 	if err == nil {
-		err = tx.Commit(c.Request.Context())
+		err = tx.Commit(ctx)
 	}
 	if err != nil {
 		dbFail(c, err)

@@ -3,8 +3,15 @@ x-scan-limits: &scan-limits
  SCAN_RATE: ${SCAN_RATE:-5}
  SCAN_CONCURRENCY: ${SCAN_CONCURRENCY:-2}
  SCAN_TIMEOUT_SECONDS: ${SCAN_TIMEOUT_SECONDS:-900}
+ XSS_BROWSER_BINARY: ${XSS_BROWSER_BINARY:-/usr/bin/chromium}
 services:
+ garak:
+  profiles: [garak]
+  build: ./infra/garak
+  image: findingtrail-garak:0.17.1
+  network_mode: none
  postgres:
+  networks: [default, zap-db]
   image: postgres:17-alpine
   ports: [127.0.0.1:5432:5432]
   environment:
@@ -56,6 +63,24 @@ services:
    OIDC_JWKS_URL: http://keycloak:8080/realms/findingtrail/protocol/openid-connect/certs
   ports: [127.0.0.1:8081:8081]
   depends_on: [keycloak]
+ zap-worker:
+  build:
+   context: ./api
+   dockerfile: Zap.Dockerfile
+  init: true
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [zap-db]
+  environment:
+   PGHOST: postgres
+   PGDATABASE: findingtrail
+   PGUSER: findingtrail_app
+   PGSSLMODE: disable
+   PGPASSWORD: ${FINDINGTRAIL_DB_PASSWORD:?Set application DB password in .env}
+  depends_on:
+   postgres:
+    condition: service_healthy
  scan-worker:
   build:
    context: ./api
@@ -80,6 +105,8 @@ services:
    PGUSER: findingtrail_app
    PGSSLMODE: disable
    PGPASSWORD: ${FINDINGTRAIL_DB_PASSWORD:?Set application DB password in .env}
+  volumes:
+   - nuclei_templates:/var/lib/nuclei
   depends_on: [api]
  web:
   build: ./web
@@ -143,8 +170,12 @@ services:
   volumes:
    - ./infra/certspotter/prometheus.yml:/etc/prometheus/prometheus.yml:ro
    - certspotter_prometheus:/prometheus
+networks:
+ zap-db:
+  internal: true
 volumes:
  postgres_data:
  certspotter_state:
  certspotter_metrics:
+ nuclei_templates:
  certspotter_prometheus:

@@ -59,6 +59,17 @@ func call(t *testing.T, r *gin.Engine, who, method, path string, input any, stat
 	}
 	return result
 }
+func TestDeleteScopeAsset(t *testing.T) {
+	s, r := testServer(t)
+	project := call(t, r, alice, "POST", "/api/projects", map[string]any{"name": "Delete scope fixture"}, 201)["id"].(string)
+	defer s.DB.Exec(context.Background(), "DELETE FROM projects WHERE id=$1", project)
+	base := "/api/projects/" + project + "/assets"
+	id := call(t, r, alice, "POST", base, map[string]any{"kind": "domain", "value": "remove.example.test", "environment": "test"}, 201)["id"].(string)
+	call(t, r, outsider, "DELETE", base+"/"+id, nil, 404)
+	call(t, r, alice, "DELETE", base+"/"+id, nil, 200)
+	call(t, r, alice, "DELETE", base+"/"+id, nil, 404)
+}
+
 func TestProjectIsolation(t *testing.T) {
 	s, r := testServer(t)
 	p := call(t, r, alice, "POST", "/api/projects", map[string]any{"name": "Isolation test", "description": "synthetic"}, 201)["id"].(string)

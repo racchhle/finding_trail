@@ -55,3 +55,25 @@ func TestScanScheduleJakarta(t *testing.T) {
 		t.Fatal("invalid frequency")
 	}
 }
+
+func TestSafeInjectionParameters(t *testing.T) {
+	params, err := safeInjectionParameters([]string{"q", "id"})
+	if err != nil || len(params) != 2 || params[0] != "q" || params[1] != "id" {
+		t.Fatalf("valid parameters rejected: %v %v", params, err)
+	}
+	for _, input := range [][]string{{}, {"q", "q"}, {"q", "id", "search", "page"}, {"q;drop"}, {"token"}, {"q", ""}} {
+		if _, err := safeInjectionParameters(input); err == nil {
+			t.Errorf("accepted unsafe parameters %q", input)
+		}
+	}
+}
+
+func TestSafeInjectionRequiresExplicitAllowlist(t *testing.T) {
+	ip := netip.MustParseAddr("93.184.216.34")
+	if scanIPListed(ip, nil) {
+		t.Fatal("public active target accepted without an explicit allowlist")
+	}
+	if !scanIPListed(ip, []netip.Prefix{netip.MustParsePrefix("93.184.216.0/24")}) {
+		t.Fatal("explicitly allowlisted active target rejected")
+	}
+}

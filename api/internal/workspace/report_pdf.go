@@ -303,8 +303,8 @@ func renderReport(ctx context.Context, doc reportDocument) ([]byte, error) {
 			p.field("Katalog severity", f.CatalogID+" | "+f.CatalogSeverity+" | "+f.CatalogVersion)
 		}
 		p.field("Sumber temuan", f.Source)
-		if f.Source == "nuclei" {
-			p.field("Template Nuclei", f.TemplateID)
+		if f.TemplateID != "" {
+			p.field("ID aturan", f.TemplateID)
 			p.field("Endpoint sumber", f.SourceEndpoint)
 			sev := "Tidak diketahui"
 			if f.SourceSeverity != nil {

@@ -54,6 +54,39 @@ var migration14 string
 //go:embed 015.sql
 var migration15 string
 
+//go:embed 016.sql
+var migration16 string
+
+//go:embed 017.sql
+var migration17 string
+
+//go:embed 018.sql
+var migration18 string
+
+//go:embed 019.sql
+var migration19 string
+
+//go:embed 020.sql
+var migration20 string
+
+//go:embed 021.sql
+var migration21 string
+
+//go:embed 022.sql
+var migration22 string
+
+//go:embed 023.sql
+var migration23 string
+
+//go:embed 024.sql
+var migration24 string
+
+//go:embed 025.sql
+var migration25 string
+
+//go:embed 026.sql
+var migration26 string
+
 type Server struct {
 	DB          *pgxpool.Pool
 	reportSlots chan struct{}
@@ -95,7 +128,7 @@ func Open(ctx context.Context) (*Server, error) {
 	if err = tx.QueryRow(ctx, "SELECT COALESCE(max(version),0) FROM schema_migrations").Scan(&version); err != nil {
 		return nil, err
 	}
-	migrations := []string{migration, migration2, migration3, migration4, migration5, migration6, migration7, migration8, migration9, migration10, migration11, migration12, migration13, migration14, migration15}
+	migrations := []string{migration, migration2, migration3, migration4, migration5, migration6, migration7, migration8, migration9, migration10, migration11, migration12, migration13, migration14, migration15, migration16, migration17, migration18, migration19, migration20, migration21, migration22, migration23, migration24, migration25, migration26}
 	if version > len(migrations) {
 		return nil, errors.New("database schema newer than application")
 	}

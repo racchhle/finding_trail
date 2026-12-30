@@ -11,6 +11,7 @@ import (
 
 	"finding_trail/api/internal/auth"
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -24,6 +25,41 @@ func pentester(c *gin.Context) bool {
 		return false
 	}
 	return true
+}
+func (s *Server) lockPentesterProject(c *gin.Context) (pgx.Tx, bool) {
+	if !pentester(c) {
+		return nil, false
+	}
+	tx, err := s.DB.Begin(c.Request.Context())
+	if err != nil {
+		dbFail(c, err)
+		return nil, false
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			tx.Rollback(c.Request.Context())
+		}
+	}()
+	var project, role string
+	err = tx.QueryRow(c.Request.Context(), "SELECT id::text FROM projects WHERE id=$1 FOR UPDATE", c.Param("projectID")).Scan(&project)
+	if err == nil {
+		err = tx.QueryRow(c.Request.Context(), "SELECT role FROM members WHERE project_id=$1 AND subject=$2", project, subject(c)).Scan(&role)
+	}
+	if isMissing(err) {
+		fail(c, 404, "Project tidak ditemukan")
+		return nil, false
+	}
+	if err != nil {
+		dbFail(c, err)
+		return nil, false
+	}
+	if role != "pentester" {
+		fail(c, 403, "Tindakan ini memerlukan peran pentester")
+		return nil, false
+	}
+	ok = true
+	return tx, true
 }
 func bind(c *gin.Context, dst any) bool { return bindLimit(c, dst, 3<<20) }
 func bindLimit(c *gin.Context, dst any, maxBytes int64) bool {
@@ -116,16 +152,31 @@ func (s *Server) Register(g *gin.RouterGroup) {
 	p.POST("/assessments", s.saveAssessment)
 	p.GET("/assets", s.assets)
 	p.POST("/assets", s.createAsset)
+	p.DELETE("/assets/:assetID", s.deleteAsset)
 	p.GET("/assets/:assetID/map", s.assetMap)
+	p.GET("/assets/:assetID/triage", s.assetTriage)
+	p.PUT("/assets/:assetID/triage", s.updateAssetTriage)
 	p.GET("/assets/:assetID/subdomains", s.subdomainChildren)
 	p.GET("/inventory", s.inventory)
 	p.POST("/inventory/services", s.importService)
+	p.POST("/inventory/port-reports", s.importPortReport)
+	p.GET("/assets/:assetID/urls", s.inventoryURLs)
+	p.POST("/assets/:assetID/urls", s.importURLs)
+	p.GET("/assets/:assetID/urls/:urlID/evidence", s.urlEvidence)
+	p.POST("/assets/:assetID/urls/:urlID/evidence", s.saveURLEvidence)
+	p.GET("/assets/:assetID/urls/:urlID/evidence/:evidenceID/image", s.urlEvidenceImage)
 	p.POST("/assets/:assetID/chaos", s.syncChaos)
 	p.POST("/assets/:assetID/certificates", s.syncCertificates)
 	p.POST("/assets/:assetID/subfinder", s.syncSubfinder)
 	p.POST("/assets/:assetID/httpx", s.inspectHTTPX)
 	p.GET("/inventory/history", s.inventoryHistory)
+	p.POST("/inventory/ownership", s.reviewInventoryOwnership)
+	p.GET("/inventory/cve-components", s.inventoryCVEComponents)
+	p.GET("/assets/:assetID/exposure-history", s.exposureHistory)
+	p.GET("/risk/environments", s.riskEnvironments)
+	p.GET("/risk/details", s.riskDetails)
 	p.POST("/inventory/preview", s.inventoryImport)
+	p.POST("/inventory/resolve", s.resolveInventoryDNS)
 	p.POST("/inventory/import", s.inventoryImport)
 	p.POST("/assets/:assetID/map", s.importAssetIPs)
 	p.POST("/imports/preview", s.previewNuclei)

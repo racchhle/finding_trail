@@ -8,15 +8,19 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -o /findingtrail .
 FROM build AS test
+RUN apt-get update && apt-get install -y --no-install-recommends chromium ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=subfinder /usr/local/bin/subfinder /usr/local/bin/subfinder
 COPY --from=httpx /usr/local/bin/httpx /usr/local/bin/httpx
 COPY --from=httpx /lib/ld-musl-*.so.1 /lib/
 COPY --from=nuclei /usr/local/bin/nuclei /usr/local/bin/nuclei
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM debian:12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends chromium ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=subfinder /usr/local/bin/subfinder /usr/local/bin/subfinder
 COPY --from=httpx /usr/local/bin/httpx /usr/local/bin/httpx
 COPY --from=httpx /lib/ld-musl-*.so.1 /lib/
 COPY --from=build /findingtrail /findingtrail
 COPY --from=nuclei /usr/local/bin/nuclei /usr/local/bin/nuclei
 COPY scan-templates /opt/findingtrail/templates
+RUN mkdir -p /var/lib/nuclei && chown -R 65532:65532 /var/lib/nuclei
+USER 65532:65532
 ENTRYPOINT ["/findingtrail","scan-worker"]

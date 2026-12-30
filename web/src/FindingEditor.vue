@@ -9,9 +9,12 @@ import {
   type Member,
   type Page,
 } from "./api";
-const { projectId, finding } = defineProps<{
+const { projectId, finding, initialAsset, initialTitle, initialEndpoint } = defineProps<{
   projectId: string;
   finding?: Finding;
+  initialAsset?: Asset;
+  initialTitle?: string;
+  initialEndpoint?: string;
 }>();
 const emit = defineEmits<{ saved: [id: string] }>();
 const api = useAPI();
@@ -30,9 +33,9 @@ const moreMembers = shallowRef(false);
 const busy = shallowRef(true);
 const error = shallowRef("");
 const form = reactive({
-  assetId: finding?.assetId || "",
-  title: finding?.title || "",
-  endpoint: finding?.endpoint || "",
+  assetId: finding?.assetId || initialAsset?.id || "",
+  title: finding?.title || initialTitle || "",
+  endpoint: finding?.endpoint || initialEndpoint || "",
   description: finding?.description || "",
   impact: finding?.impact || "",
   recommendation: finding?.recommendation || "",
@@ -123,6 +126,7 @@ onMounted(async () => {
       <label
         >Aset dalam scope<select v-model="form.assetId" required>
           <option disabled value="">Pilih aset</option>
+          <option v-if="initialAsset && !assets.some(a => a.id === initialAsset?.id)" :value="initialAsset.id">{{ initialAsset.value }} — {{ initialAsset.environment }}</option>
           <option v-for="asset in assets" :key="asset.id" :value="asset.id">
             {{ asset.value }} — {{ asset.environment }}
           </option>

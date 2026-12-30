@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -39,6 +40,15 @@ func inspectService(ctx context.Context, target ScanTarget, cfg ScanConfig) (obs
 		return service, meta, seen, err
 	}
 	result, err := readHTTPX(ctx, gateway.URL+targetURL.EscapedPath())
+	if state.blocked.Load() {
+		return service, meta, seen, errors.New("Koneksi dibatasi oleh kebijakan jaringan proyek")
+	}
+	if state.limited.Load() {
+		return service, meta, seen, errors.New("Respons layanan melebihi batas pemeriksaan")
+	}
+	if state.failed.Load() {
+		return service, meta, seen, errors.New("Gagal menerima respons lengkap dari layanan pada port yang dipilih")
+	}
 	if err != nil {
 		return service, meta, seen, err
 	}
@@ -49,9 +59,6 @@ func inspectService(ctx context.Context, target ScanTarget, cfg ScanConfig) (obs
 		seen = t.(time.Time)
 		return false
 	})
-	if state.blocked.Load() {
-		return service, meta, seen, errors.New("Koneksi dibatasi oleh kebijakan jaringan proyek")
-	}
 	if service.IP == "" || result.Status != meta.Status {
 		return service, meta, seen, errors.New("Tidak ada respons HTTP yang dapat diverifikasi untuk layanan ini")
 	}
@@ -154,14 +161,23 @@ func readHTTPX(ctx context.Context, localURL string) (httpxResult, error) {
 		return httpxResult{}, err
 	}
 	defer os.RemoveAll(dir)
-	cmd := exec.CommandContext(ctx, "/usr/local/bin/httpx", "-u", localURL, "-nfs", "-allow", "127.0.0.1/32", "-duc", "-silent", "-no-stdin", "-no-color", "-json", "-ob", "-sc", "-title", "-td", "-threads", "1", "-retries", "0", "-timeout", "8")
+	cmd := exec.CommandContext(ctx, "/usr/local/bin/httpx", "-u", localURL, "-nfs", "-allow", "127.0.0.1/32", "-duc", "-silent", "-no-stdin", "-no-color", "-json", "-ob", "-sc", "-title", "-td", "-threads", "1", "-retries", "0", "-timeout", "10")
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir, "XDG_CONFIG_HOME=" + dir, "XDG_CACHE_HOME=" + dir, "TMPDIR=" + dir}
 	out, err := cmd.Output()
 	if err != nil {
 		return httpxResult{}, errors.New("httpx gagal dijalankan atau melewati batas waktu")
 	}
+	return parseHTTPXOutput(out)
+}
+
+func parseHTTPXOutput(out []byte) (httpxResult, error) {
 	var result httpxResult
-	err = json.Unmarshal(out, &result)
-	return result, err
+	if len(bytes.TrimSpace(out)) == 0 {
+		return result, errors.New("httpx selesai tanpa hasil HTTP untuk layanan pada port yang dipilih")
+	}
+	if err := json.Unmarshal(out, &result); err != nil || result.Status < 100 || result.Status > 599 {
+		return httpxResult{}, errors.New("Hasil httpx tidak memuat observasi HTTP yang valid")
+	}
+	return result, nil
 }

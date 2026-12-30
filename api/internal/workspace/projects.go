@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func isMissing(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
@@ -113,6 +114,39 @@ func (s *Server) saveMember(c *gin.Context) {
 }
 func (s *Server) assets(c *gin.Context) {
 	s.list(c, `SELECT jsonb_build_object('id',id,'kind',kind,'value',value,'environment',environment,'ports',ports,'path',path) FROM assets WHERE project_id=$1 ORDER BY kind,value,id`, c.Param("projectID"))
+}
+
+func (s *Server) deleteAsset(c *gin.Context) {
+	tx, ok := s.lockPentesterProject(c)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	defer tx.Rollback(ctx)
+	id := c.Param("assetID")
+	if !uuid.MatchString(id) {
+		fail(c, 404, "Aset tidak ditemukan")
+		return
+	}
+	result, err := tx.Exec(ctx, "DELETE FROM assets WHERE project_id=$1 AND id=$2", c.Param("projectID"), id)
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23503" {
+		fail(c, 409, "Aset masih digunakan oleh data proyek dan belum dapat dihapus.")
+		return
+	}
+	if err != nil {
+		dbFail(c, err)
+		return
+	}
+	if result.RowsAffected() == 0 {
+		fail(c, 404, "Aset tidak ditemukan")
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		dbFail(c, err)
+		return
+	}
+	c.JSON(200, gin.H{"id": id})
 }
 func (s *Server) createAsset(c *gin.Context) {
 	if !pentester(c) {

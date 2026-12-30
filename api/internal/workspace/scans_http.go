@@ -13,12 +13,13 @@ import (
 	"golang.org/x/net/publicsuffix"
 )
 
-const scanJobJSON = `jsonb_build_object('id',j.id,'projectId',j.project_id,'scheduleId',j.schedule_id,'targets',j.targets,'profileId',j.profile_id,'trigger',j.trigger,'status',j.status,'cancelRequested',j.cancel_requested,'reason',j.reason,'requests',j.requests,'resultCount',j.result_count,'inventoryNote',j.inventory_note,'scannerVersion',j.scanner_version,'templateVersion',j.template_version,'createdAt',j.created_at,'startedAt',j.started_at,'finishedAt',j.finished_at,'heartbeatAt',j.heartbeat_at)`
+const scanJobJSON = `jsonb_build_object('id',j.id,'projectId',j.project_id,'scheduleId',j.schedule_id,'targets',j.targets,'profileId',j.profile_id,'trigger',j.trigger,'status',j.status,'cancelRequested',j.cancel_requested,'reason',j.reason,'requests',j.requests,'resultCount',j.result_count,'inventoryNote',concat_ws(E'\n',nullif(j.inventory_note,''), CASE WHEN jsonb_array_length(j.zap_pages)>0 THEN 'ZAP pasif: menunggu hasil pemeriksaan header.' ELSE nullif(j.zap_note,'') END),'scannerVersion',j.scanner_version,'templateVersion',j.template_version,'createdAt',j.created_at,'startedAt',j.started_at,'finishedAt',j.finished_at,'heartbeatAt',j.heartbeat_at)`
 const scanScheduleJSON = `jsonb_build_object('id',j.id,'targets',j.targets,'profileId',j.profile_id,'frequency',j.frequency,'clock',j.clock,'weekday',j.weekday,'enabled',j.enabled,'nextRunAt',j.next_run_at,'reason',j.reason,'version',j.version)`
 
 type scanInput struct {
-	AssetIDs  []string `json:"assetIds"`
-	ProfileID string   `json:"profileId"`
+	AssetIDs   []string `json:"assetIds"`
+	ProfileID  string   `json:"profileId"`
+	Parameters []string `json:"parameters"`
 }
 type scheduleInput struct {
 	scanInput
@@ -29,44 +30,9 @@ type scheduleInput struct {
 	Version   int    `json:"version"`
 }
 
-func (s *Server) scanMutation(c *gin.Context) (pgx.Tx, bool) {
-	if !pentester(c) {
-		return nil, false
-	}
-	tx, err := s.DB.Begin(c.Request.Context())
-	if err != nil {
-		dbFail(c, err)
-		return nil, false
-	}
-	ok := false
-	defer func() {
-		if !ok {
-			tx.Rollback(c.Request.Context())
-		}
-	}()
-	var project, role string
-	err = tx.QueryRow(c.Request.Context(), "SELECT id::text FROM projects WHERE id=$1 FOR UPDATE", c.Param("projectID")).Scan(&project)
-	if err == nil {
-		err = tx.QueryRow(c.Request.Context(), "SELECT role FROM members WHERE project_id=$1 AND subject=$2", project, subject(c)).Scan(&role)
-	}
-	if isMissing(err) {
-		fail(c, 404, "Project tidak ditemukan")
-		return nil, false
-	}
-	if err != nil {
-		dbFail(c, err)
-		return nil, false
-	}
-	if role != "pentester" {
-		fail(c, 403, "Tindakan ini memerlukan peran pentester")
-		return nil, false
-	}
-	ok = true
-	return tx, true
-}
 func loadScanTargets(ctx context.Context, tx pgx.Tx, project string, input scanInput) ([]ScanTarget, error) {
-	if input.ProfileID != scanProfile || len(input.AssetIDs) < 1 || len(input.AssetIDs) > 10 {
-		return nil, errors.New("Pilih profil HTTP baseline dan 1 sampai 10 aset scope")
+	if (input.ProfileID != scanProfile && input.ProfileID != safeInjectionScanProfile && input.ProfileID != nucleiSQLiScanProfile && input.ProfileID != corsMisconfigurationScanProfile) || len(input.AssetIDs) < 1 || len(input.AssetIDs) > 10 {
+		return nil, errors.New("Pilih profil scan yang valid dan 1 sampai 10 aset scope")
 	}
 	assets := []ScopeAsset{}
 	for _, id := range input.AssetIDs {
@@ -80,7 +46,21 @@ func loadScanTargets(ctx context.Context, tx pgx.Tx, project string, input scanI
 		}
 		assets = append(assets, a)
 	}
-	return scanTargets(assets)
+	targets, err := scanTargets(assets)
+	if err != nil || input.ProfileID == scanProfile || input.ProfileID == corsMisconfigurationScanProfile {
+		if err == nil && len(input.Parameters) > 0 {
+			return nil, errors.New("Parameter hanya tersedia untuk profil injeksi aman")
+		}
+		return targets, err
+	}
+	parameters, err := safeInjectionParameters(input.Parameters)
+	if err != nil {
+		return nil, err
+	}
+	for i := range targets {
+		targets[i].Parameters = parameters
+	}
+	return targets, nil
 }
 func scanQueueRoom(ctx context.Context, tx pgx.Tx, project string) (bool, error) {
 	var count int
@@ -88,12 +68,18 @@ func scanQueueRoom(ctx context.Context, tx pgx.Tx, project string) (bool, error)
 	return count < 5, err
 }
 func insertScan(ctx context.Context, tx pgx.Tx, project, actor, trigger string, schedule *string, targets []ScanTarget) (string, error) {
+	return insertScanProfile(ctx, tx, project, actor, trigger, schedule, scanProfile, targets)
+}
+func insertScanProfile(ctx context.Context, tx pgx.Tx, project, actor, trigger string, schedule *string, profile string, targets []ScanTarget) (string, error) {
 	raw, err := json.Marshal(targets)
 	if err != nil {
 		return "", err
 	}
 	var id string
-	err = tx.QueryRow(ctx, `INSERT INTO scan_jobs(project_id,actor,trigger,schedule_id,targets,profile_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text`, project, actor, trigger, schedule, raw, scanProfile).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO scan_jobs(project_id,actor,trigger,schedule_id,targets,profile_id,template_version) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id::text`, project, actor, trigger, schedule, raw, profile, profile).Scan(&id)
+	if err == nil {
+		_, err = tx.Exec(ctx, "INSERT INTO scan_job_events(project_id,scan_id,message) VALUES($1,$2,'Scan masuk antrean')", project, id)
+	}
 	return id, err
 }
 func (s *Server) createScan(c *gin.Context) {
@@ -104,7 +90,7 @@ func (s *Server) createScan(c *gin.Context) {
 	if !bindLimit(c, &input, 8192) {
 		return
 	}
-	tx, ok := s.scanMutation(c)
+	tx, ok := s.lockPentesterProject(c)
 	if !ok {
 		return
 	}
@@ -123,7 +109,7 @@ func (s *Server) createScan(c *gin.Context) {
 		fail(c, 409, "Maksimal 5 pekerjaan scan belum selesai per project")
 		return
 	}
-	id, err := insertScan(c.Request.Context(), tx, c.Param("projectID"), subject(c), "manual", nil, targets)
+	id, err := insertScanProfile(c.Request.Context(), tx, c.Param("projectID"), subject(c), "manual", nil, input.ProfileID, targets)
 	if err == nil {
 		err = tx.Commit(c.Request.Context())
 	}
@@ -175,15 +161,25 @@ func (s *Server) scanDetail(c *gin.Context) {
 		fail(c, 404, "Scan tidak ditemukan")
 		return
 	}
-	var job json.RawMessage
+	var job, events json.RawMessage
 	var endpoints []string
+	var xssCount, xssExecutionCount, sqlInjectionCount int
 	err := s.DB.QueryRow(c.Request.Context(), "SELECT "+scanJobJSON+`, ARRAY(
 		SELECT DISTINCT r.endpoint FROM scan_results r WHERE r.project_id=j.project_id AND r.scan_id=j.id
-	) FROM scan_jobs j WHERE j.project_id=$1 AND j.id=$2`, c.Param("projectID"), c.Param("scanID")).Scan(&job, &endpoints)
+	),
+	(SELECT count(*) FROM scan_results r WHERE r.project_id=j.project_id AND r.scan_id=j.id AND r.template_id='safe-reflected-xss-v1'),
+	(SELECT count(*) FROM scan_results r WHERE r.project_id=j.project_id AND r.scan_id=j.id AND r.template_id='safe-executed-xss-v1'),
+	(SELECT count(*) FROM scan_results r WHERE r.project_id=j.project_id AND r.scan_id=j.id AND r.template_id='safe-boolean-sqli-v1')
+	FROM scan_jobs j WHERE j.project_id=$1 AND j.id=$2`, c.Param("projectID"), c.Param("scanID")).Scan(&job, &endpoints, &xssCount, &xssExecutionCount, &sqlInjectionCount)
 	if isMissing(err) {
 		fail(c, 404, "Scan tidak ditemukan")
 		return
 	}
+	if err != nil {
+		dbFail(c, err)
+		return
+	}
+	err = s.DB.QueryRow(c.Request.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('message',message,'createdAt',created_at) ORDER BY created_at,id),'[]'::jsonb) FROM scan_job_events WHERE project_id=$1 AND scan_id=$2`, c.Param("projectID"), c.Param("scanID")).Scan(&events)
 	if err != nil {
 		dbFail(c, err)
 		return
@@ -226,14 +222,14 @@ func (s *Server) scanDetail(c *gin.Context) {
 	if more {
 		items = items[:limit]
 	}
-	c.JSON(200, gin.H{"job": job, "items": items, "hasMore": more, "uniqueSubdomainCount": uniqueResultSubdomains(endpoints)})
+	c.JSON(200, gin.H{"job": job, "items": items, "hasMore": more, "uniqueSubdomainCount": uniqueResultSubdomains(endpoints), "injectionSummary": gin.H{"xss": xssCount, "xssExecution": xssExecutionCount, "sqlInjection": sqlInjectionCount}, "events": events})
 }
 func (s *Server) cancelScan(c *gin.Context) {
 	if !uuid.MatchString(c.Param("scanID")) {
 		fail(c, 404, "Scan tidak ditemukan")
 		return
 	}
-	tx, ok := s.scanMutation(c)
+	tx, ok := s.lockPentesterProject(c)
 	if !ok {
 		return
 	}
@@ -253,6 +249,9 @@ func (s *Server) cancelScan(c *gin.Context) {
 		return
 	}
 	_, err = tx.Exec(c.Request.Context(), `UPDATE scan_jobs SET cancel_requested=true,status=CASE WHEN status='queued' THEN 'cancelled' ELSE status END,finished_at=CASE WHEN status='queued' THEN now() ELSE finished_at END WHERE id=$1`, c.Param("scanID"))
+	if err == nil && (status == "queued" || status == "running") {
+		_, err = tx.Exec(c.Request.Context(), "INSERT INTO scan_job_events(project_id,scan_id,message) VALUES($1,$2,'Pembatalan diminta oleh pentester')", c.Param("projectID"), c.Param("scanID"))
+	}
 	if err == nil {
 		err = tx.Commit(c.Request.Context())
 	}
@@ -276,6 +275,10 @@ func (s *Server) saveScanSchedule(c *gin.Context) {
 	if !bindLimit(c, &input, 8192) {
 		return
 	}
+	if input.ProfileID != scanProfile {
+		fail(c, 400, "Hanya profil HTTP baseline yang dapat dijadwalkan")
+		return
+	}
 	next, err := nextScanTime(time.Now(), input.Frequency, input.Clock, input.Weekday)
 	if err != nil {
 		fail(c, 400, err.Error())
@@ -286,7 +289,7 @@ func (s *Server) saveScanSchedule(c *gin.Context) {
 		fail(c, 404, "Jadwal tidak ditemukan")
 		return
 	}
-	tx, ok := s.scanMutation(c)
+	tx, ok := s.lockPentesterProject(c)
 	if !ok {
 		return
 	}

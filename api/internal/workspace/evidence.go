@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	_ "image/jpeg"
 	"image/png"
@@ -54,26 +55,12 @@ func (s *Server) createEvidence(c *gin.Context) {
 			return
 		}
 	case "screenshot":
-		if len(input.Image) == 0 || len(input.Image) > 2<<20 {
-			fail(c, 400, "Screenshot PNG/JPEG maksimal 2 MiB")
-			return
-		}
-		cfg, format, err := image.DecodeConfig(bytes.NewReader(input.Image))
-		if err != nil || (format != "png" && format != "jpeg") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 4096 || cfg.Height > 4096 || int64(cfg.Width)*int64(cfg.Height) > 4000000 {
-			fail(c, 400, "Gambar tidak valid; maksimal 4 juta piksel dan sisi 4096 piksel")
-			return
-		}
-		img, _, err := image.Decode(bytes.NewReader(input.Image))
+		var err error
+		binary, err = reviewedScreenshot(input.Image)
 		if err != nil {
-			fail(c, 400, "Gambar tidak dapat dibaca")
+			fail(c, 400, err.Error())
 			return
 		}
-		var output bytes.Buffer
-		if err = png.Encode(&output, img); err != nil || output.Len() > 8<<20 {
-			fail(c, 400, "Gambar terlalu besar setelah diproses")
-			return
-		}
-		binary = output.Bytes()
 		mime = "image/png"
 	default:
 		fail(c, 400, "Jenis bukti tidak valid")
@@ -124,4 +111,24 @@ func (s *Server) evidenceFile(c *gin.Context) {
 	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	c.Header("Content-Disposition", `attachment; filename="evidence.png"`)
 	c.Data(200, mime, data)
+}
+
+func reviewedScreenshot(data []byte) ([]byte, error) {
+	if len(data) == 0 || len(data) > 2<<20 {
+		return nil, errors.New("Screenshot PNG/JPEG maksimal 2 MiB")
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || (format != "png" && format != "jpeg") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 4096 || cfg.Height > 4096 || int64(cfg.Width)*int64(cfg.Height) > 4000000 {
+		return nil, errors.New("Gambar tidak valid; maksimal 4 juta piksel dan sisi 4096 piksel")
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, errors.New("Gambar tidak dapat dibaca")
+	}
+	var output bytes.Buffer
+	if err = png.Encode(&output, img); err != nil || output.Len() > 8<<20 {
+		return nil, errors.New("Gambar terlalu besar setelah diproses")
+	}
+	return output.Bytes(), nil
+
 }

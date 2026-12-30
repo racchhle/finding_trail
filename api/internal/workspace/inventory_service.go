@@ -15,6 +15,12 @@ import (
 )
 
 type serviceMetadata struct {
+	RedirectTo      string     `json:"redirectTo,omitempty"`
+	TLSVersion      string     `json:"tlsVersion,omitempty"`
+	CipherSuite     string     `json:"cipherSuite,omitempty"`
+	InsecureCipher  *bool      `json:"insecureCipher,omitempty"`
+	ChainVerified   *bool      `json:"chainVerified,omitempty"`
+	Source          string     `json:"source,omitempty"`
 	Status          int        `json:"status,omitempty"`
 	Title           string     `json:"title,omitempty"`
 	ASN             string     `json:"asn,omitempty"`
@@ -66,7 +72,7 @@ func (s *Server) importService(c *gin.Context) {
 		fail(c, 400, "Periksa hostname, environment, port, dan observedAt (waktu observasi berzona).")
 		return
 	}
-	if (input.Status != 0 && (input.Status < 100 || input.Status > 599)) || len(input.Title) > 512 || len(input.ASN) > 100 || len(input.Provider) > 200 || len(input.Issuer) > 256 || len(input.CertificateName) > 256 || len(input.Technologies) > 32 || len(input.IPs) > 64 {
+	if (input.Status != 0 && (input.Status < 100 || input.Status > 599)) || len(input.TLSVersion) > 32 || len(input.CipherSuite) > 128 || len(input.Title) > 512 || len(input.ASN) > 100 || len(input.Provider) > 200 || len(input.Issuer) > 256 || len(input.CertificateName) > 256 || len(input.Technologies) > 32 || len(input.IPs) > 64 {
 		fail(c, 400, "Status HTTP atau ukuran metadata tidak valid.")
 		return
 	}
@@ -75,6 +81,10 @@ func (s *Server) importService(c *gin.Context) {
 			fail(c, 400, "Nama teknologi terlalu panjang.")
 			return
 		}
+	}
+	if input.Source != "" && input.Source != "httpx" {
+		fail(c, 400, "Sumber layanan tidak valid.")
+		return
 	}
 	if !validServiceThumbnail(input.Thumbnail) {
 		fail(c, 400, "Thumbnail harus berupa data URL PNG/JPEG, maksimal 640×480 dan 32 KiB.")

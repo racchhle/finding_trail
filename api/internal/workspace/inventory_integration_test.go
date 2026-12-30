@@ -4,8 +4,58 @@ package workspace
 
 import (
 	"context"
+	"net/netip"
+	"slices"
 	"testing"
 )
+
+func TestInventoryDNSResolution(t *testing.T) {
+	s, r := testServer(t)
+	project := call(t, r, alice, "POST", "/api/projects", map[string]any{"name": "DNS fixture"}, 201)["id"].(string)
+	defer s.DB.Exec(context.Background(), "DELETE FROM projects WHERE id=$1", project)
+	base := "/api/projects/" + project
+	host := "service.example.test"
+	input := map[string]any{"hostname": host, "environment": "staging"}
+	original := lookupInventoryIP
+	defer func() { lookupInventoryIP = original }()
+	var answers []netip.Addr
+	var lookupErr error
+	count := 0
+	lookupInventoryIP = func(ctx context.Context, network, name string) ([]netip.Addr, error) {
+		count++
+		if network != "ip" || name != host+"." {
+			t.Fatalf("unexpected lookup %s %s", network, name)
+		}
+		return answers, lookupErr
+	}
+	path := base + "/inventory/resolve"
+	call(t, r, alice, "POST", path, input, 404)
+	call(t, r, alice, "POST", base+"/assets", map[string]any{"kind": "domain", "value": host, "environment": "staging"}, 201)
+	call(t, r, outsider, "POST", path, input, 404)
+	if count != 0 {
+		t.Fatal("lookup ran for an unknown or unauthorized hostname")
+	}
+	v4 := netip.MustParseAddr("192.0.2.1")
+	v6 := netip.MustParseAddr("2001:db8::1")
+	answers = []netip.Addr{v6, v4, v4}
+	call(t, r, alice, "POST", path, input, 200)
+	answers = []netip.Addr{v4, v6}
+	call(t, r, alice, "POST", path, input, 200)
+	answers = []netip.Addr{v6}
+	call(t, r, alice, "POST", path, input, 200)
+	lookupErr = context.DeadlineExceeded
+	call(t, r, alice, "POST", path, input, 502)
+	rows := call(t, r, alice, "GET", base+"/inventory/history?environment=staging&value="+host, nil, 200)["items"].([]any)
+	if len(rows) != 2 {
+		t.Fatalf("want two DNS snapshots, got %v", rows)
+	}
+	for i, want := range [][]any{{v6.String()}, {v4.String(), v6.String()}} {
+		row := rows[i].(map[string]any)
+		if !slices.Equal(row["ips"].([]any), want) || row["firstSeen"] == nil || row["lastSeen"] == nil {
+			t.Fatalf("unexpected DNS snapshot %v", row)
+		}
+	}
+}
 
 func TestInventoryImportHistory(t *testing.T) {
 	s, r := testServer(t)

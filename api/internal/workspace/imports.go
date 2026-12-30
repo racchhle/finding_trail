@@ -34,8 +34,8 @@ func (s *Server) importScope(c *gin.Context) ([]ScopeAsset, bool) {
 	}
 	return assets, true
 }
-func (s *Server) importRows(c *gin.Context, content string) ([]NucleiRow, string, bool) {
-	rows, err := ParseNuclei([]byte(content))
+func (s *Server) importRows(c *gin.Context, content, source, endpoint string) ([]NucleiRow, string, bool) {
+	rows, err := parseWebReport(content, source, endpoint)
 	if err != nil {
 		fail(c, 400, err.Error())
 		return nil, "", false
@@ -61,12 +61,14 @@ func (s *Server) previewNuclei(c *gin.Context) {
 		return
 	}
 	var input struct {
-		Content string `json:"content"`
+		Content  string `json:"content"`
+		Source   string `json:"source"`
+		Endpoint string `json:"endpoint"`
 	}
 	if !bindLimit(c, &input, 5<<20) {
 		return
 	}
-	items, fileHash, ok := s.importRows(c, input.Content)
+	items, fileHash, ok := s.importRows(c, input.Content, input.Source, input.Endpoint)
 	if !ok {
 		return
 	}
@@ -76,27 +78,29 @@ func (s *Server) previewNuclei(c *gin.Context) {
 			fingerprints = append(fingerprints, item.Fingerprint)
 		}
 	}
-	rows, err := s.DB.Query(c.Request.Context(), "SELECT fingerprint,finding_id::text FROM nuclei_results WHERE project_id=$1 AND fingerprint=ANY($2::text[])", c.Param("projectID"), fingerprints)
+	rows, err := s.DB.Query(c.Request.Context(), "SELECT n.fingerprint,n.finding_id::text,f.asset_id::text FROM nuclei_results n JOIN findings f ON f.id=n.finding_id WHERE n.project_id=$1 AND fingerprint=ANY($2::text[])", c.Param("projectID"), fingerprints)
 	if err != nil {
 		dbFail(c, err)
 		return
 	}
 	defer rows.Close()
-	existing := map[string]string{}
+	existing := map[string][2]string{}
 	for rows.Next() {
-		var fingerprint, id string
-		if err = rows.Scan(&fingerprint, &id); err != nil {
+		var fingerprint, id, assetID string
+		if err = rows.Scan(&fingerprint, &id, &assetID); err != nil {
 			dbFail(c, err)
 			return
 		}
-		existing[fingerprint] = id
+		existing[fingerprint] = [2]string{id, assetID}
 	}
 	if err = rows.Err(); err != nil {
 		dbFail(c, err)
 		return
 	}
 	for i := range items {
-		items[i].ExistingFindingID = existing[items[i].Fingerprint]
+		match := existing[items[i].Fingerprint]
+		items[i].ExistingFindingID = match[0]
+		items[i].ExistingAssetID = match[1]
 	}
 	c.JSON(200, gin.H{"fileHash": fileHash, "items": items})
 }
@@ -117,9 +121,12 @@ func (s *Server) importNuclei(c *gin.Context) {
 		return
 	}
 	var input struct {
-		Content    string            `json:"content"`
-		Selections []importSelection `json:"selections"`
-		Reviewed   bool              `json:"reviewed"`
+		Content       string            `json:"content"`
+		Source        string            `json:"source"`
+		Endpoint      string            `json:"endpoint"`
+		RefreshSource bool              `json:"refreshSource"`
+		Selections    []importSelection `json:"selections"`
+		Reviewed      bool              `json:"reviewed"`
 	}
 	if !bindLimit(c, &input, 5<<20) {
 		return
@@ -128,7 +135,10 @@ func (s *Server) importNuclei(c *gin.Context) {
 		fail(c, 400, "Tinjau hasil dan pilih 1 sampai 100 baris untuk diimpor")
 		return
 	}
-	rows, fileHash, ok := s.importRows(c, input.Content)
+	if input.Source == "" {
+		input.Source = "nuclei"
+	}
+	rows, fileHash, ok := s.importRows(c, input.Content, input.Source, input.Endpoint)
 	if !ok {
 		return
 	}
@@ -146,7 +156,7 @@ func (s *Server) importNuclei(c *gin.Context) {
 				break
 			}
 		}
-		if !exists || row.Error != "" || !matched || !severity(selection.Severity) || selectedLines[selection.Line] {
+		if !exists || row.Error != "" || !matched || (!input.RefreshSource && !severity(selection.Severity)) || selectedLines[selection.Line] {
 			fail(c, 400, fmt.Sprintf("Pilihan baris %d tidak valid, duplikat, atau tidak cocok dengan scope saat ini", selection.Line))
 			return
 		}
@@ -185,9 +195,30 @@ func (s *Server) importNuclei(c *gin.Context) {
 	items := []importedItem{}
 	for _, selection := range input.Selections {
 		row := byLine[selection.Line]
+		var asset ScopeAsset
+		err = tx.QueryRow(c.Request.Context(), "SELECT kind,value,ports,path FROM assets WHERE project_id=$1 AND id=$2 FOR SHARE", project, selection.AssetID).Scan(&asset.Kind, &asset.Value, &asset.Ports, &asset.Path)
+		if isMissing(err) || (err == nil && len(MatchNucleiScope(row.Target, []ScopeAsset{asset})) == 0) {
+			fail(c, 409, "Scope berubah. Buat pratinjau ulang.")
+			return
+		}
+		if err != nil {
+			dbFail(c, err)
+			return
+		}
 		var id string
 		err = tx.QueryRow(c.Request.Context(), "SELECT finding_id::text FROM nuclei_results WHERE project_id=$1 AND fingerprint=$2", project, row.Fingerprint).Scan(&id)
 		if err == nil {
+			if input.RefreshSource {
+				tag, e := tx.Exec(c.Request.Context(), `UPDATE findings SET source_confidence=coalesce(nullif($4,''),source_confidence),source_severity=coalesce(nullif($5,'unknown'),source_severity) WHERE id=$1 AND asset_id=$2 AND source=$3`, id, selection.AssetID, input.Source, row.Confidence, row.SourceSeverity)
+				if e != nil {
+					dbFail(c, e)
+					return
+				}
+				if tag.RowsAffected() != 1 {
+					fail(c, 409, "Aset atau sumber temuan telah berubah")
+					return
+				}
+			}
 			skipped++
 			items = append(items, importedItem{Line: row.Line, FindingID: id, Created: false})
 			continue
@@ -196,7 +227,11 @@ func (s *Server) importNuclei(c *gin.Context) {
 			dbFail(c, err)
 			return
 		}
-		err = tx.QueryRow(c.Request.Context(), `INSERT INTO findings(project_id,asset_id,title,endpoint,description,recommendation,source,source_severity,severity,template_id,source_endpoint) VALUES($1,$2,$3,$4,$5,$6,'nuclei',$7,$8,$9,$4) RETURNING id::text`, project, selection.AssetID, row.Title, row.Endpoint, row.Description, row.Recommendation, row.SourceSeverity, selection.Severity, row.TemplateID).Scan(&id)
+		if input.RefreshSource {
+			fail(c, 409, "Temuan sumber tidak ditemukan")
+			return
+		}
+		err = tx.QueryRow(c.Request.Context(), `INSERT INTO findings(project_id,asset_id,title,endpoint,description,recommendation,source,source_severity,severity,template_id,source_endpoint,source_confidence) VALUES($1,$2,$3,$4,$5,$6,$10,$7,$8,$9,$4,nullif($11,'')) RETURNING id::text`, project, selection.AssetID, row.Title, row.Endpoint, row.Description, row.Recommendation, row.SourceSeverity, selection.Severity, row.TemplateID, input.Source, row.Confidence).Scan(&id)
 		if err != nil {
 			dbFail(c, err)
 			return

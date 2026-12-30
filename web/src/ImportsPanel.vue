@@ -13,8 +13,16 @@ import {
 const { projectId } = defineProps<{ projectId: string }>();
 const emit = defineEmits<{ openFinding: [id: string] }>();
 const api = useAPI();
+const formats = { nuclei: ".jsonl", zap: ".json", dalfox: ".jsonl,.json", sqlmap: ".csv", garak: ".jsonl" };
+const source = shallowRef<keyof typeof formats>("nuclei");
+const endpoint = shallowRef("");
 const file = shallowRef<File | null>(null);
 const content = shallowRef("");
+const reportInput = computed(() => ({
+  content: content.value,
+  source: source.value,
+  ...(source.value === "garak" ? { endpoint: endpoint.value } : {}),
+}));
 const rows = shallowRef<NucleiItem[]>([]);
 const choices = reactive<Record<number, ImportChoice>>({});
 const selected = shallowRef<number[]>([]);
@@ -45,6 +53,10 @@ function resetReview() {
 }
 function chooseFile(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] || null;
+  clearPreview();
+}
+function clearPreview() {
+  refreshMessage.value="";
   content.value = "";
   rows.value = [];
   selected.value = [];
@@ -95,11 +107,11 @@ async function preview() {
   page.value = 0;
   resetReview();
   try {
-    if (!file.value.name.toLowerCase().endsWith(".jsonl"))
-      throw new Error("Pilih laporan Nuclei berekstensi .jsonl.");
+    if (!formats[source.value].split(",").some(ext => file.value!.name.toLowerCase().endsWith(ext)))
+      throw new Error("Ekstensi file harus sesuai format laporan yang dipilih.");
     if (file.value.size > 2 * 1024 * 1024)
       throw new Error(
-        "File JSONL maksimal 2 MiB. Pisahkan laporan yang lebih besar.",
+        "File maksimal 2 MiB. Pisahkan laporan yang lebih besar.",
       );
     content.value = new TextDecoder("utf-8", {
       fatal: true,
@@ -107,7 +119,7 @@ async function preview() {
     }).decode(await file.value.arrayBuffer());
     const response = await api.json<{ fileHash: string; items: NucleiItem[] }>(
       `/projects/${projectId}/imports/preview`,
-      body({ content: content.value }),
+      body(reportInput.value),
     );
     rows.value = response.items;
     for (const key of Object.keys(choices)) delete choices[Number(key)];
@@ -122,6 +134,15 @@ async function preview() {
     busy.value = false;
   }
 }
+const refreshMessage = shallowRef("");
+async function refreshSource(row:NucleiItem) {
+  busy.value=true; error.value=""; refreshMessage.value="";
+  try {
+    await api.json(`/projects/${projectId}/imports`,body({...reportInput.value,reviewed:true,refreshSource:true,
+      selections:[{line:row.line,assetId:row.existingAssetId}]}));
+    refreshMessage.value="Rating sumber diperbarui untuk "+row.title;
+  } catch(e){error.value=errorMessage(e)} finally{busy.value=false}
+}
 async function save() {
   busy.value = true;
   error.value = "";
@@ -135,7 +156,7 @@ async function save() {
     );
     const response = await api.json<ImportResult>(
       `/projects/${projectId}/imports`,
-      body({ content: content.value, selections, reviewed: true }),
+      body({ ...reportInput.value, selections, reviewed: true }),
     );
     result.value = response;
     const imported = new Map(
@@ -161,31 +182,41 @@ async function save() {
 <template>
   <section class="surface form-stack">
     <div>
-      <h2>Impor hasil Nuclei</h2>
+      <h2>Impor hasil pemeriksaan</h2>
       <p class="muted">
-        Unggah laporan JSONL dari pengujian yang sudah dijalankan. Pilih hasil
+        Unggah laporan dari pengujian yang sudah dijalankan. Pilih hasil
         yang akan dicatat sebagai draf untuk ditinjau pentester.
       </p>
     </div>
+    <label>Sumber dan format<select v-model="source" :disabled="busy" @change="file=null; clearPreview()">
+      <option value="nuclei">Nuclei JSONL</option><option value="zap">ZAP Traditional JSON (laporan pasif)</option>
+      <option value="dalfox">Dalfox JSONL / JSON dengan findings</option><option value="sqlmap">SQLMap CSV multi-target</option>
+      <option value="garak">Garak report JSONL</option>
+    </select></label>
+    <label v-if="source === 'garak'">URL endpoint LLM yang diuji
+      <input v-model.trim="endpoint" type="url" maxlength="2000" :disabled="busy" @input="clearPreview" />
+    </label>
     <label
-      >Laporan Nuclei JSONL<input
+      >File laporan<input :key="source"
         type="file"
-        accept=".jsonl,application/x-ndjson"
+        :accept="formats[source]"
         :disabled="busy"
         @change="chooseFile"
     /></label>
     <p class="hint">
-      Maksimal 2 MiB, 1000 hasil, dan 128 KiB per baris. FindingTrail membaca
+      Maksimal 2 MiB dan 1000 hasil. FindingTrail membaca
       laporan ini tanpa menjalankan pemindaian atau menghubungi target.
     </p>
-    <button class="button primary" :disabled="busy || !file" @click="preview">
+    <button class="button primary" :disabled="busy || !file || (source === 'garak' && !endpoint)" @click="preview">
       {{ busy ? "Memproses..." : "Buat pratinjau" }}
     </button>
+    <p v-if="refreshMessage" role="status">{{refreshMessage}}</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-else-if="content && !busy && !rows.length" role="status">Laporan tidak memuat hasil yang dapat ditinjau.</p>
     <p class="hint">
       Request/response mentah dan extracted results tidak otomatis dijadikan
       bukti. Tambahkan bukti melalui langkah peninjauan pada draf temuan. Rating
-      sumber Nuclei tetap disimpan terpisah dari severity akhir.
+      sumber tetap disimpan terpisah dari severity akhir.
     </p>
   </section>
   <section v-if="result" class="surface" role="status">
@@ -265,7 +296,10 @@ async function save() {
         <p v-if="row.error" class="error">{{ row.error }}</p>
         <template v-else>
           <code class="target">{{ row.endpoint }}</code>
-          <p class="hint">Template: {{ row.templateId }}</p>
+          <p class="hint">{{ source }} · {{ row.templateId }}</p>
+          <p v-if="row.confidence">Confidence sumber · {{row.confidence}}</p>
+          <button v-if="source !== 'garak' && row.existingFindingId && row.candidates.some(a=>a.id===row.existingAssetId)" type="button" class="button secondary" :disabled="busy" @click="refreshSource(row)">Perbarui rating sumber</button>
+          <p v-if="row.description">{{ row.description }}</p>
           <p v-if="row.existingFindingId" class="hint">
             Sudah pernah diimpor.
             <button
@@ -427,7 +461,7 @@ async function save() {
 }
 .preview-row summary {
   cursor: pointer;
-  color: var(--green);
+  color: var(--action);
 }
 .inline-link {
   display: inline;

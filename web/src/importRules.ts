@@ -3,7 +3,7 @@ import type { Asset } from './api'
 export type NucleiItem = {
  line: number; templateId: string; title: string; endpoint: string
  sourceSeverity: string; severity: string; description: string; recommendation: string
- fingerprint: string; error: string; duplicateOfLine: number
+ confidence?:string; existingAssetId?:string; fingerprint: string; error: string; duplicateOfLine: number
  candidates: Asset[]; existingFindingId: string
 }
 export type ImportChoice = { assetId: string; severity: string }

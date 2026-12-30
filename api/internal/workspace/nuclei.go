@@ -19,6 +19,7 @@ const maxNucleiRows = 1000
 var templateIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$`)
 
 type NucleiRow struct {
+	Confidence        string       `json:"confidence,omitempty"`
 	Line              int          `json:"line"`
 	TemplateID        string       `json:"templateId"`
 	Title             string       `json:"title"`
@@ -31,6 +32,7 @@ type NucleiRow struct {
 	Error             string       `json:"error"`
 	DuplicateOf       int          `json:"duplicateOfLine"`
 	Candidates        []ScopeAsset `json:"candidates"`
+	ExistingAssetID   string       `json:"existingAssetId,omitempty"`
 	ExistingFindingID string       `json:"existingFindingId"`
 	Target            nucleiTarget `json:"-"`
 }
@@ -101,6 +103,11 @@ func parseNucleiRow(raw []byte) NucleiRow {
 		row.Error = "Baris bukan objek JSON Nuclei yang valid"
 		return row
 	}
+	return normalizeReportEvent(event)
+}
+
+func normalizeReportEvent(event nucleiEvent) NucleiRow {
+	row := NucleiRow{Candidates: []ScopeAsset{}}
 	event.TemplateID = strings.TrimSpace(event.TemplateID)
 	event.Type = strings.ToLower(strings.TrimSpace(event.Type))
 	event.Info.Severity = strings.ToLower(strings.TrimSpace(event.Info.Severity))

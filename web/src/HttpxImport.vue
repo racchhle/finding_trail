@@ -21,7 +21,7 @@ async function save() {
         const item = readHttpxLine(line,environment.value.trim())
         if (!item) { skipped++; continue }
         const thumbnail = item.screenshot ? await httpxThumbnail(item.screenshot) : undefined
-        await api.json(`/projects/${props.projectId}/inventory/services`,body({...item.record, thumbnail}))
+        await api.json(`/projects/${props.projectId}/inventory/services`,body({...item.record, source: 'httpx', thumbnail}))
         saved++
       } catch(e) {
         failed++
